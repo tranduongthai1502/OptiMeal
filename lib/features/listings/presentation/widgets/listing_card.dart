@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_time_utils.dart';
@@ -58,7 +59,7 @@ class ListingCard extends StatelessWidget {
                             color: AppColors.secondary,
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: Text(
+                          child: AppText(
                             '${listing.price?.toInt() ?? 0} đ',
                             style: const TextStyle(
                               color: Colors.white,
@@ -89,7 +90,7 @@ class ListingCard extends StatelessWidget {
                           size: 14,
                         ),
                         const SizedBox(width: 4),
-                        Text(
+                        AppText(
                           'Còn ${listing.remainingTime.inHours}h',
                           style: const TextStyle(
                             color: Colors.white,
@@ -110,7 +111,7 @@ class ListingCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AppText(
                     listing.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -131,7 +132,7 @@ class ListingCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Expanded(
-                        child: Text(
+                        child: AppText(
                           listing.ownerName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -141,7 +142,7 @@ class ListingCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Text(
+                      AppText(
                         'Số lượng: ${listing.quantity}',
                         style: const TextStyle(
                           fontSize: 12,
@@ -161,7 +162,7 @@ class ListingCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Expanded(
-                        child: Text(
+                        child: AppText(
                           listing.addressText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -182,7 +183,7 @@ class ListingCard extends StatelessWidget {
                         color: AppColors.textSecondaryLight,
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      AppText(
                         'Giờ lấy: ${DateTimeUtils.formatTime(listing.pickupWindowStart)} - ${DateTimeUtils.formatTime(listing.pickupWindowEnd)}',
                         style: const TextStyle(
                           fontSize: 12,
@@ -200,7 +201,7 @@ class ListingCard extends StatelessWidget {
                         color: AppColors.textSecondaryLight,
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      AppText(
                         'Hiển thị đến: ${DateTimeUtils.formatDateTime(listing.expiresAt)}',
                         style: const TextStyle(
                           fontSize: 12,

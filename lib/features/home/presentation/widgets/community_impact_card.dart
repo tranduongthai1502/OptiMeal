@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// Community-impact metrics card shown at the top of the Home dashboard.
@@ -42,7 +43,7 @@ class CommunityImpactCard extends StatelessWidget {
                 children: [
                   Icon(Icons.eco, color: AppColors.primary, size: 20),
                   SizedBox(width: 6),
-                  Text(
+                  AppText(
                     'COMMUNITY IMPACT',
                     style: TextStyle(
                       fontSize: 12,
@@ -100,7 +101,7 @@ class CommunityImpactCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
+                  child: AppText(
                     '$co2PreventedKg kg CO₂ emissions prevented',
                     style: const TextStyle(
                       color: Colors.white,
@@ -138,7 +139,7 @@ class _LiveBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
+          AppText(
             city,
             style: const TextStyle(
               color: AppColors.primary,
@@ -184,7 +185,7 @@ class _MetricTile extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: iconColor),
               const SizedBox(width: 4),
-              Text(
+              AppText(
                 label,
                 style: const TextStyle(
                   fontSize: 11,
@@ -199,7 +200,7 @@ class _MetricTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
+              AppText(
                 value,
                 style: TextStyle(
                   fontSize: 28,
@@ -209,7 +210,7 @@ class _MetricTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              Text(
+              AppText(
                 unit,
                 style: const TextStyle(
                   fontSize: 13,

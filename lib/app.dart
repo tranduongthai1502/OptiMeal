@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/constants/app_constants.dart';
+import 'core/localization/app_locale_provider.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'features/map_search/presentation/providers/location_provider.dart';
@@ -15,6 +16,7 @@ class OptiMealApp extends ConsumerWidget {
     // Khởi tạo định vị ngay khi mở app để trình duyệt hiện prompt xin quyền,
     // thay vì đợi đến lúc người dùng mở Food Map.
     ref.watch(locationProvider);
+    final locale = ref.watch(appLocaleProvider);
     return MaterialApp.router(
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
@@ -31,7 +33,7 @@ class OptiMealApp extends ConsumerWidget {
         Locale('vi', 'VN'), // Vietnamese (Default)
         Locale('en', 'US'), // English
       ],
-      locale: const Locale('vi', 'VN'),
+      locale: locale,
     );
   }
 }

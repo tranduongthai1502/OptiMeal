@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../theme/app_colors.dart';
 
@@ -58,7 +59,7 @@ class PrimaryButton extends StatelessWidget {
                     Icon(icon, size: 20),
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  AppText(
                     label,
                     style: const TextStyle(
                       fontSize: 16,

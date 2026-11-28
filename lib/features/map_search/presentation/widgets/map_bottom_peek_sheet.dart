@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// Data model for the selected-pin preview shown at the bottom of the map.
@@ -103,7 +104,7 @@ class MapBottomPeekSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       data.name,
                       style: const TextStyle(
                         fontSize: 18,
@@ -121,7 +122,7 @@ class MapBottomPeekSheet extends StatelessWidget {
                         ),
                         const SizedBox(width: 4),
                         Expanded(
-                          child: Text(
+                          child: AppText(
                             data.address,
                             style: const TextStyle(
                               fontSize: 13,
@@ -176,7 +177,7 @@ class MapBottomPeekSheet extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
+                        AppText(
                           data.servingWindow,
                           style: const TextStyle(
                             fontSize: 12,
@@ -205,7 +206,7 @@ class MapBottomPeekSheet extends StatelessWidget {
                             color: AppColors.secondary,
                           ),
                           const SizedBox(width: 4),
-                          Text(
+                          AppText(
                             data.timeLeftLabel,
                             style: const TextStyle(
                               fontSize: 11,
@@ -222,14 +223,14 @@ class MapBottomPeekSheet extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    const AppText(
                       'Portions Available',
                       style: TextStyle(
                         fontSize: 11,
                         color: AppColors.onSurfaceVariant,
                       ),
                     ),
-                    Text.rich(
+                    AppText.rich(
                       TextSpan(children: [
                         TextSpan(
                           text: '${data.portionsAvailable}',
@@ -303,7 +304,7 @@ class MapBottomPeekSheet extends StatelessWidget {
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
+                        AppText(
                           'Reserve Meal & Route',
                           style: TextStyle(
                             fontSize: 15,
@@ -344,7 +345,7 @@ class _VerifiedBadge extends StatelessWidget {
         children: [
           const Icon(Icons.verified, size: 13, color: AppColors.primary),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             label,
             style: const TextStyle(
               fontSize: 11,
@@ -369,7 +370,7 @@ class _RatingBadge extends StatelessWidget {
       children: [
         const Icon(Icons.star, size: 13, color: AppColors.secondaryContainer),
         const SizedBox(width: 2),
-        Text(
+        AppText(
           rating.toStringAsFixed(1),
           style: const TextStyle(
             fontSize: 11,
@@ -377,7 +378,7 @@ class _RatingBadge extends StatelessWidget {
             color: AppColors.secondary,
           ),
         ),
-        Text(
+        AppText(
           ' ($count rescues)',
           style: const TextStyle(
             fontSize: 11,
@@ -407,7 +408,7 @@ class _EtaPill extends StatelessWidget {
         children: [
           const Icon(Icons.directions_walk, size: 15, color: AppColors.primary),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             '$distance • $minutes',
             style: const TextStyle(
               fontSize: 12,

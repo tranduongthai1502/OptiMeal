@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/route_paths.dart';
+import '../../data/services/gemini_recipe_service.dart';
+import '../../data/services/received_food_service.dart';
 
 class RecipeCopilotScreen extends ConsumerStatefulWidget {
   const RecipeCopilotScreen({super.key});
@@ -12,116 +15,157 @@ class RecipeCopilotScreen extends ConsumerStatefulWidget {
       _RecipeCopilotScreenState();
 }
 
-class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
-    with SingleTickerProviderStateMixin {
-  int _selectedBatchSize = 100;
-  bool _isStepsExpanded = false;
+class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
+  int _selectedBatchSize = 2;
   bool _isGenerating = false;
   bool _isGeneratedSuccess = false;
-  bool _isSaved = false;
+  bool _quotaExhausted = false;
+  bool _isLoadingReceivedFoods = true;
+  final GeminiRecipeService _geminiRecipeService = GeminiRecipeService();
+  final ReceivedFoodService _receivedFoodService = ReceivedFoodService();
 
-  late AnimationController _pulseController;
-
-  final List<Map<String, dynamic>> _ingredients = [
-    {
-      'name': 'Tofu',
-      'qty': '15kg',
-      'icon': Icons.egg_alt_rounded,
-      'isExpiring': false,
-    },
-    {
-      'name': 'Carrots',
-      'qty': '8kg',
-      'icon': Icons.eco_rounded,
-      'isExpiring': false,
-      'color': const Color(0xFFFEA619),
-    },
-    {
-      'name': 'Cabbage',
-      'qty': '20kg',
-      'icon': Icons.alarm_rounded,
-      'isExpiring': true,
-      'expiry': 'Expiring 4h',
-    },
-    {
-      'name': 'Brown Rice',
-      'qty': '25kg',
-      'icon': Icons.grain_rounded,
-      'isExpiring': false,
-    },
-    {
-      'name': 'Shiitake',
-      'qty': '5kg',
-      'icon': Icons.forest_rounded,
-      'isExpiring': false,
-    },
-  ];
+  final List<Map<String, dynamic>> _ingredients = [];
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    )..repeat(reverse: true);
+    _loadReceivedFoods();
+  }
+
+  Future<void> _loadReceivedFoods() async {
+    try {
+      final foods = await _receivedFoodService.getCompletedReceivedFoods();
+      if (!mounted) return;
+      setState(() {
+        _ingredients.addAll(foods.map((food) => {
+              'name': food['name']!,
+              'description': food['description']!,
+              'qty': food['qty']!,
+              'allergens': food['allergens']!,
+              'icon': Icons.restaurant_rounded,
+            }));
+        _isLoadingReceivedFoods = false;
+      });
+    } catch (_) {
+      // Người dùng vẫn có thể nhập nguyên liệu bằng nút Thêm.
+      if (mounted) setState(() => _isLoadingReceivedFoods = false);
+    }
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
+    _geminiRecipeService.close();
     super.dispose();
   }
 
-  void _handleGenerateMenu() {
+  Future<void> _handleGenerateMenu() async {
+    if (_quotaExhausted) return;
+    if (_ingredients.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: AppText('Hãy thêm ít nhất một nguyên liệu trước.')),
+      );
+      return;
+    }
+    final ingredients = _ingredients.map((item) {
+      final name = item['name'] as String;
+      final quantity = item['qty'] as String? ?? '';
+      final allergens = item['allergens'] as String? ?? '';
+      final note = item['description'] as String? ?? '';
+      final description = quantity.isEmpty ? name : '$name ($quantity)';
+      return [
+        description,
+        if (note.isNotEmpty) note,
+        if (allergens.isNotEmpty) 'Chú ý dị ứng: $allergens',
+      ].join('; ');
+    }).toList();
     setState(() {
       _isGenerating = true;
       _isGeneratedSuccess = false;
     });
-
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) {
-        setState(() {
-          _isGenerating = false;
-          _isGeneratedSuccess = true;
-        });
-
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            setState(() {
-              _isGeneratedSuccess = false;
-            });
-          }
-        });
-      }
-    });
+    try {
+      final recipes = await _geminiRecipeService.generateRecipes(
+        ingredients: ingredients,
+        servings: _selectedBatchSize,
+        languageCode: Localizations.localeOf(context).languageCode,
+      );
+      if (!mounted) return;
+      setState(() => _isGeneratedSuccess = true);
+      await _showGeneratedRecipes(recipes);
+      if (mounted) setState(() => _isGeneratedSuccess = false);
+    } on GeminiRecipeException catch (error) {
+      if (!mounted) return;
+      if (error.quotaExhausted) setState(() => _quotaExhausted = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: AppText(error.message),
+          backgroundColor: error.quotaExhausted
+              ? const Color(0xFF9B1C1C)
+              : const Color(0xFF5D4037),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: AppText('Không thể tạo gợi ý lúc này: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
   }
 
-  void _handleSaveMenu() {
-    setState(() {
-      _isSaved = true;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.download_done, color: Colors.white),
-            SizedBox(width: 8),
-            Text('Checklist Saved & Dispatched to Da Nang Charity Hub #04!'),
-          ],
+  Future<void> _showGeneratedRecipes(List<RecipeSuggestion> recipes) {
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const AppText('Gợi ý món ăn từ Gemini'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: recipes.length,
+            separatorBuilder: (_, __) => const Divider(height: 24),
+            itemBuilder: (context, index) {
+              final recipe = recipes[index];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppText(recipe.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  AppText(recipe.description),
+                  AppText(
+                      'Sơ chế ${recipe.prepMinutes} phút • Nấu ${recipe.cookMinutes} phút'),
+                  const SizedBox(height: 8),
+                  const AppText('Nguyên liệu',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  ...recipe.ingredients.map((item) => AppText('• $item')),
+                  const SizedBox(height: 8),
+                  const AppText('Cách làm',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  ...recipe.steps.asMap().entries.map(
+                        (entry) => AppText('${entry.key + 1}. ${entry.value}'),
+                      ),
+                  if (recipe.safetyNotes.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    const AppText('Lưu ý an toàn',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                    ...recipe.safetyNotes.map((note) => AppText('• $note')),
+                  ],
+                ],
+              );
+            },
+          ),
         ),
-        backgroundColor: Color(0xFF006B2C),
-        duration: Duration(seconds: 2),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const AppText('Đóng'),
+          ),
+        ],
       ),
     );
-
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _isSaved = false;
-        });
-      }
-    });
   }
 
   void _addNewIngredient() {
@@ -133,22 +177,22 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          title: const Text(
-            'Thêm Nguyên Liệu Cứu Trợ',
+          title: const AppText(
+            'Thêm nguyên liệu',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           content: TextField(
             controller: textController,
             autofocus: true,
-            decoration: const InputDecoration(
-              hintText: 'Ví dụ: Pumpkins 10kg, Bí đỏ 10kg',
+            decoration: InputDecoration(
+              hintText: localizeAppText(context, 'Ví dụ: Bí đỏ 500 g'),
               border: OutlineInputBorder(),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Hủy'),
+              child: const AppText('Hủy'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -162,14 +206,14 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                     _ingredients.add({
                       'name': text,
                       'qty': '',
+                      'allergens': '',
                       'icon': Icons.eco_rounded,
-                      'isExpiring': false,
                     });
                   });
                 }
                 Navigator.pop(context);
               },
-              child: const Text('Thêm'),
+              child: const AppText('Thêm'),
             ),
           ],
         );
@@ -182,17 +226,10 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
     // Tailwind Design Tokens
     const bgSurface = Color(0xFFFAF8FF);
     const surfaceLowest = Color(0xFFFFFFFF);
-    const surfaceLow = Color(0xFFF2F3FF);
     const surfaceContainer = Color(0xFFEAEDFF);
     const surfaceHigh = Color(0xFFE2E7FF);
     const primary = Color(0xFF006B2C);
-    const primaryContainer = Color(0xFF00873A);
     const primaryFixed = Color(0xFF7FFC97);
-    const secondary = Color(0xFF855300);
-    const secondaryFixed = Color(0xFFFFDDB8);
-    const onSecondaryFixed = Color(0xFF2A1700);
-    const tertiary = Color(0xFFB61722);
-    const tertiaryContainer = Color(0xFFDA3437);
     const onSurface = Color(0xFF131B2E);
     const onSurfaceVariant = Color(0xFF3E4A3D);
 
@@ -203,81 +240,17 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
           // Scrollable Page Content
           SingleChildScrollView(
             padding: const EdgeInsets.only(
-              top: 110,
-              bottom: 140, // space for sticky action dock + bottom bar
+              top: 72,
+              bottom: 90,
               left: 16,
               right: 16,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top Meta Badges
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: primaryContainer.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.auto_awesome, size: 14, color: primary),
-                          SizedBox(width: 4),
-                          Text(
-                            'GPT-4O ECO RESCUE ENGINE',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: primary,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: surfaceHigh,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.soup_kitchen_rounded,
-                            size: 14,
-                            color: primary,
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'Hub #04 • Da Nang',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 8),
-
                 // Headline
-                const Text(
-                  'AI Kitchen Copilot',
+                const AppText(
+                  'Gợi ý công thức với AI',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -286,8 +259,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                   ),
                 ),
                 const SizedBox(height: 2),
-                const Text(
-                  'Optimizing high-volume charity meals (50–200 pax) with verified zero food waste.',
+                const AppText(
+                  'Tạo công thức từ món bạn đã nhận hoặc nguyên liệu tự nhập.',
                   style: TextStyle(
                     fontSize: 13,
                     color: onSurfaceVariant,
@@ -297,7 +270,7 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
 
                 const SizedBox(height: 16),
 
-                // Rescued Cold Storage Inventory Module
+                // User ingredients and completed received meals
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -336,8 +309,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Rescued Cold Storage',
+                                  const AppText(
+                                    'Món đã nhận & nguyên liệu',
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.bold,
@@ -355,8 +328,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                                         ),
                                       ),
                                       const SizedBox(width: 4),
-                                      const Text(
-                                        'Auto-synced from daily drop-offs',
+                                      const AppText(
+                                        'Món đã nhận hoàn tất được đồng bộ',
                                         style: TextStyle(
                                           fontSize: 10,
                                           color: onSurfaceVariant,
@@ -377,9 +350,9 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                               color: primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Text(
-                              '73kg Total',
-                              style: TextStyle(
+                            child: AppText(
+                              '${_ingredients.length} mục',
+                              style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 color: primary,
@@ -395,123 +368,71 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                         spacing: 6,
                         runSpacing: 8,
                         children: [
+                          if (_isLoadingReceivedFoods)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            )
+                          else if (_ingredients.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 4),
+                              child: AppText(
+                                'Chưa có món nhận hoàn tất. Bạn có thể tự thêm nguyên liệu.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           ..._ingredients.map((item) {
-                            final isExpiring = item['isExpiring'] == true;
-                            if (isExpiring) {
-                              return AnimatedBuilder(
-                                animation: _pulseController,
-                                builder: (context, child) {
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: tertiaryContainer.withValues(
-                                        alpha: 0.1 +
-                                            (_pulseController.value * 0.1),
-                                      ),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          item['icon'] as IconData,
-                                          size: 15,
-                                          color: tertiary,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          '${item['name']} ',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
-                                            color: tertiary,
-                                          ),
-                                        ),
-                                        Text(
-                                          item['qty'] as String,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.bold,
-                                            color: tertiary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: tertiary,
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            item['expiry'] as String,
-                                            style: const TextStyle(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              );
-                            }
-
-                            final isCarrot = item['name'] == 'Carrots';
+                            final quantity = item['qty'] as String? ?? '';
                             return Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
                                 vertical: 6,
                               ),
                               decoration: BoxDecoration(
-                                color: isCarrot
-                                    ? secondaryFixed.withValues(alpha: 0.6)
-                                    : surfaceContainer,
+                                color: surfaceContainer,
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    item['icon'] as IconData,
+                                    item['icon'] as IconData? ??
+                                        Icons.eco_rounded,
                                     size: 15,
-                                    color: isCarrot ? secondary : primary,
+                                    color: primary,
                                   ),
                                   const SizedBox(width: 4),
-                                  Text(
-                                    '${item['name']} ',
-                                    style: TextStyle(
+                                  AppText(
+                                    item['name'] as String,
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
-                                      color: isCarrot
-                                          ? onSecondaryFixed
-                                          : onSurface,
+                                      color: onSurface,
                                     ),
                                   ),
-                                  Text(
-                                    item['qty'] as String,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: isCarrot
-                                          ? onSecondaryFixed
-                                          : onSurface,
+                                  if (quantity.isNotEmpty) ...[
+                                    const SizedBox(width: 4),
+                                    AppText(
+                                      quantity,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: onSurface,
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
                             );
-                          }),
-                          // Add Item Button
+                          }), // Add Item Button
                           InkWell(
                             onTap: _addNewIngredient,
                             borderRadius: BorderRadius.circular(20),
@@ -533,8 +454,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                                     color: onSurfaceVariant,
                                   ),
                                   SizedBox(width: 4),
-                                  Text(
-                                    'Add item',
+                                  AppText(
+                                    'Thêm nguyên liệu',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: onSurfaceVariant,
@@ -553,7 +474,7 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
 
                 const SizedBox(height: 16),
 
-                // Batch Size Segmented Control
+                // Number of people eating
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -561,8 +482,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                       children: [
                         Icon(Icons.group_rounded, color: primary, size: 18),
                         SizedBox(width: 6),
-                        Text(
-                          'Target Batch Size',
+                        AppText(
+                          'Số người ăn',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -571,8 +492,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                         ),
                       ],
                     ),
-                    Text(
-                      'Optimized for $_selectedBatchSize beneficiaries',
+                    AppText(
+                      'Gợi ý cho $_selectedBatchSize người',
                       style: const TextStyle(
                         fontSize: 11,
                         color: onSurfaceVariant,
@@ -589,7 +510,7 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
-                    children: [50, 100, 200].map((servings) {
+                    children: [1, 2, 4].map((servings) {
                       final isSelected = _selectedBatchSize == servings;
                       return Expanded(
                         child: GestureDetector(
@@ -617,7 +538,7 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
+                                AppText(
                                   '$servings',
                                   style: TextStyle(
                                     fontSize: 15,
@@ -627,8 +548,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                                         : onSurfaceVariant,
                                   ),
                                 ),
-                                Text(
-                                  'Servings',
+                                AppText(
+                                  'người',
                                   style: TextStyle(
                                     fontSize: 10,
                                     color: isSelected
@@ -651,8 +572,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                     Icon(Icons.verified, size: 13, color: primary),
                     SizedBox(width: 4),
                     Expanded(
-                      child: Text(
-                        'Calculates nutrition metrics, prep cadence, and eliminates landfill waste.',
+                      child: AppText(
+                        'Món đã nhận được lấy từ lịch sử nhận món hoàn tất của bạn.',
                         style: TextStyle(fontSize: 11, color: onSurfaceVariant),
                       ),
                     ),
@@ -665,7 +586,9 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                 SizedBox(
                   height: 48,
                   child: ElevatedButton(
-                    onPressed: _isGenerating ? null : _handleGenerateMenu,
+                    onPressed: _isGenerating || _quotaExhausted
+                        ? null
+                        : _handleGenerateMenu,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primary,
                       foregroundColor: Colors.white,
@@ -674,40 +597,26 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                       ),
                       elevation: 2,
                     ),
-                    child: _isGenerating
-                        ? const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                'Optimizing Rescued Ingredients...',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
+                    child: _quotaExhausted
+                        ? const AppText(
+                            'Đã hết quota miễn phí — tạm dừng AI',
+                            style: TextStyle(fontWeight: FontWeight.bold),
                           )
-                        : _isGeneratedSuccess
+                        : _isGenerating
                             ? const Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(
-                                    Icons.check_circle,
-                                    color: primaryFixed,
-                                    size: 20,
+                                  SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                   SizedBox(width: 8),
-                                  Text(
-                                    'Menu Regenerated!',
+                                  AppText(
+                                    'Đang tạo gợi ý món ăn...',
                                     style: TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.bold,
@@ -715,799 +624,48 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                                   ),
                                 ],
                               )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.auto_awesome, size: 20),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Generate Zero-Waste Menu ✨',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Recipe Recommendations Title
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.restaurant_menu_rounded,
-                          color: primary,
-                          size: 20,
-                        ),
-                        SizedBox(width: 6),
-                        Text(
-                          'Curated Bulk Menus',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '2 matches ready',
-                      style: TextStyle(fontSize: 12, color: onSurfaceVariant),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // RECIPE CARD 1: BEST ZERO WASTE MATCH
-                Container(
-                  decoration: BoxDecoration(
-                    color: surfaceLowest,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Emerald Ribbon
-                      Container(
-                        color: primary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Row(
-                              children: [
-                                Icon(
-                                  Icons.workspace_premium_rounded,
-                                  color: secondaryFixed,
-                                  size: 16,
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Best Zero-Waste Match',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Text(
-                                '90% Salvage Rate',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Header row: Image + Title
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Stack(
-                                  children: [
-                                    Container(
-                                      width: 80,
-                                      height: 80,
-                                      decoration: BoxDecoration(
-                                        color: surfaceContainer,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: const Icon(
-                                        Icons.soup_kitchen_rounded,
-                                        color: primary,
-                                        size: 40,
-                                      ),
-                                    ),
-                                    Positioned(
-                                      bottom: 4,
-                                      right: 4,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                          vertical: 1,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.65,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            4,
-                                          ),
-                                        ),
-                                        child: const Text(
-                                          'Rescued',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                            : _isGeneratedSuccess
+                                ? const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const Text(
-                                        'Braised Tofu with Mixed Vegetables',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.bold,
-                                          color: onSurface,
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      const Text(
-                                        'Đậu Hũ Kho Rau Củ Chay',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontStyle: FontStyle.italic,
-                                          color: onSurfaceVariant,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Row(
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: primary.withValues(
-                                                alpha: 0.1,
-                                              ),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: const Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.schedule,
-                                                  size: 11,
-                                                  color: primary,
-                                                ),
-                                                SizedBox(width: 2),
-                                                Text(
-                                                  '45m prep',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: primary,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: surfaceContainer,
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            child: const Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.savings_rounded,
-                                                  size: 11,
-                                                  color: primary,
-                                                ),
-                                                SizedBox(width: 2),
-                                                Text(
-                                                  '0 VND cost',
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: onSurfaceVariant,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // Portion & Nutrition Grid
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: surfaceLow,
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceAround,
-                                children: [
-                                  Column(
-                                    children: [
-                                      const Text(
-                                        'Target Yield',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: onSurfaceVariant,
-                                        ),
-                                      ),
-                                      Text(
-                                        '$_selectedBatchSize Portions',
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.bold,
-                                          color: onSurface,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    width: 1,
-                                    height: 24,
-                                    color: const Color(0xFFBDCABA)
-                                        .withValues(alpha: 0.4),
-                                  ),
-                                  const Column(
-                                    children: [
-                                      Text(
-                                        'Protein / Ptn',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: onSurfaceVariant,
-                                        ),
-                                      ),
-                                      Text(
-                                        '18.5g',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.bold,
-                                          color: primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Container(
-                                    width: 1,
-                                    height: 24,
-                                    color: const Color(0xFFBDCABA)
-                                        .withValues(alpha: 0.4),
-                                  ),
-                                  const Column(
-                                    children: [
-                                      Text(
-                                        'Energy',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: onSurfaceVariant,
-                                        ),
-                                      ),
-                                      Text(
-                                        '450 kcal',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.bold,
-                                          color: onSurface,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // Cold Storage Utilized
-                            const Text(
-                              'Cold Storage Utilized:',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                _buildIngredientBadge(
-                                  'Tofu ${_selectedBatchSize == 50 ? '8' : _selectedBatchSize == 200 ? '15' : '15'}kg',
-                                  surfaceContainer,
-                                  onSurface,
-                                ),
-                                _buildIngredientBadge(
-                                  'Cabbage ${_selectedBatchSize == 50 ? '9' : _selectedBatchSize == 200 ? '20' : '18'}kg (urgent)',
-                                  tertiaryContainer.withValues(alpha: 0.15),
-                                  tertiary,
-                                ),
-                                _buildIngredientBadge(
-                                  'Carrots ${_selectedBatchSize == 50 ? '4' : _selectedBatchSize == 200 ? '8' : '7'}kg',
-                                  secondaryFixed.withValues(alpha: 0.6),
-                                  onSecondaryFixed,
-                                ),
-                                _buildIngredientBadge(
-                                  'Shiitake ${_selectedBatchSize == 50 ? '2' : _selectedBatchSize == 200 ? '5' : '4'}kg',
-                                  surfaceContainer,
-                                  onSurface,
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // HACCP Prep Schedule Accordion
-                            Material(
-                              color: surfaceContainer,
-                              borderRadius: BorderRadius.circular(8),
-                              child: InkWell(
-                                onTap: () {
-                                  setState(() {
-                                    _isStepsExpanded = !_isStepsExpanded;
-                                  });
-                                },
-                                borderRadius: BorderRadius.circular(8),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Row(
-                                        children: [
-                                          Icon(
-                                            Icons.checklist_rounded,
-                                            size: 18,
-                                            color: primary,
-                                          ),
-                                          SizedBox(width: 6),
-                                          Text(
-                                            'Prep Schedule & Food Safety (HACCP)',
-                                            style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: onSurface,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
                                       Icon(
-                                        _isStepsExpanded
-                                            ? Icons.expand_less
-                                            : Icons.expand_more,
-                                        color: onSurfaceVariant,
+                                        Icons.check_circle,
+                                        color: primaryFixed,
+                                        size: 20,
                                       ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            if (_isStepsExpanded) ...[
-                              const SizedBox(height: 10),
-                              // Step 1
-                              _buildHaccpStep(
-                                stepNum: '1',
-                                title: 'Blanch Cabbage & Dice Tofu',
-                                desc:
-                                    'Submerge cabbage leaves in sanitizing wash. Cube 15kg tofu into uniform 2-inch portions for fast batch searing.',
-                              ),
-                              const SizedBox(height: 8),
-                              // Step 2
-                              _buildHaccpStep(
-                                stepNum: '2',
-                                title: 'Bulk Simmer with Shiitake Stock',
-                                desc:
-                                    'Transfer into large 60L charity cooking cauldron. Add braising broth, fermented soy, and slow-cook for 30 minutes.',
-                              ),
-                              const SizedBox(height: 8),
-                              // Step 3 (Critical Temperature Check)
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: secondaryFixed.withValues(alpha: 0.35),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 20,
-                                      height: 20,
-                                      decoration: const BoxDecoration(
-                                        color: secondary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: const Text(
-                                        '3',
+                                      SizedBox(width: 8),
+                                      AppText(
+                                        'Đã tạo gợi ý!',
                                         style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
+                                          fontSize: 14,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    const Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                Icons.thermostat_rounded,
-                                                size: 15,
-                                                color: secondary,
-                                              ),
-                                              SizedBox(width: 4),
-                                              Text(
-                                                'Critical Temperature Verification',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: onSurface,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          SizedBox(height: 2),
-                                          Text(
-                                            'Check core temp exceeds 75°C (167°F) before portioning into insulated self-pickup tubs.',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Color(0xFF684000),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // RECIPE CARD 2: ALTERNATIVE OPTION
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: surfaceLowest,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: surfaceContainer,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.lunch_dining_rounded,
-                          color: secondary,
-                          size: 32,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: surfaceHigh,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Text(
-                                    'Option B',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Text(
-                                  '• 75% Salvage',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: secondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              'Vegetable Curry (Cà Ri Chay)',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: onSurface,
-                              ),
-                            ),
-                            const Text(
-                              'Includes 25kg steamed brown rice side',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Row(
-                                  children: [
-                                    Icon(
-                                      Icons.timer_outlined,
-                                      size: 13,
-                                      color: onSurfaceVariant,
-                                    ),
-                                    SizedBox(width: 2),
-                                    Text(
-                                      '55m Prep',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                InkWell(
-                                  onTap: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Đã chuyển sang công thức: Cà Ri Chay!',
-                                        ),
-                                        duration: Duration(seconds: 1),
-                                      ),
-                                    );
-                                  },
-                                  child: const Row(
+                                    ],
+                                  )
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Text(
-                                        'Select Option',
+                                      Icon(Icons.auto_awesome, size: 20),
+                                      SizedBox(width: 8),
+                                      AppText(
+                                        'Tạo gợi ý công thức ✨',
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 15,
                                           fontWeight: FontWeight.bold,
-                                          color: primary,
                                         ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right,
-                                        size: 16,
-                                        color: primary,
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
                 ),
 
-                const SizedBox(height: 12),
-
-                // Environmental Delta Micro-Banner
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: surfaceHigh.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: const BoxDecoration(
-                          color: primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.compost_rounded,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Environmental Delta',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: onSurface,
-                              ),
-                            ),
-                            Text(
-                              'Diverting 44kg methane emissions today',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Text(
-                        '-68kg CO₂e',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 16),
               ],
             ),
           ),
 
-          // Floating Sticky Action Dock (above bottom nav)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 64, // sits right above fixed bottom nav bar
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: bgSurface.withValues(alpha: 0.95),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 16,
-                    offset: const Offset(0, -4),
-                  ),
-                ],
-              ),
-              child: SizedBox(
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: _isSaved ? null : _handleSaveMenu,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 2,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        _isSaved ? Icons.download_done : Icons.task_alt,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _isSaved
-                            ? 'Checklist Saved & Dispatched!'
-                            : 'Save Menu & Generate Checklist',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward, size: 18),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Fixed Top Header (Status bar + Logo + Location + Profile)
+          // Fixed app header
           Positioned(
             top: 0,
             left: 0,
@@ -1527,88 +685,9 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
     );
   }
 
-  Widget _buildIngredientBadge(String text, Color bg, Color textColor) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: textColor,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHaccpStep({
-    required String stepNum,
-    required String title,
-    required String desc,
-  }) {
-    const primary = Color(0xFF006B2C);
-    const onSurface = Color(0xFF131B2E);
-    const onSurfaceVariant = Color(0xFF3E4A3D);
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 20,
-          height: 20,
-          decoration: const BoxDecoration(
-            color: primary,
-            shape: BoxShape.circle,
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            stepNum,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: onSurface,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                desc,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: onSurfaceVariant,
-                  height: 1.3,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildFixedHeader(BuildContext context) {
     const bgSurface = Color(0xFFFAF8FF);
-    const onSurface = Color(0xFF131B2E);
-    const onSurfaceVariant = Color(0xFF3E4A3D);
     const primary = Color(0xFF006B2C);
-    const tertiaryContainer = Color(0xFFDA3437);
 
     return Container(
       decoration: BoxDecoration(
@@ -1623,170 +702,27 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
       ),
       child: SafeArea(
         bottom: false,
-        child: Column(
-          children: [
-            // Status bar
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '9:41',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: onSurface,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.signal_cellular_alt,
-                        size: 16,
-                        color: onSurface,
-                      ),
-                      SizedBox(width: 4),
-                      Icon(Icons.wifi, size: 16, color: onSurface),
-                      SizedBox(width: 4),
-                      Icon(Icons.battery_full, size: 18, color: onSurface),
-                    ],
-                  ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Image.asset(
+                'assets/images/logo.png',
+                height: 38,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.eco_rounded,
+                  color: primary,
+                  size: 28,
+                ),
               ),
-            ),
-            // Brand & Location Row
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Image.asset(
-                        'assets/images/logo.png',
-                        height: 32,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Row(
-                            children: [
-                              Icon(Icons.eco_rounded, color: primary, size: 26),
-                              SizedBox(width: 4),
-                              Text(
-                                'OptiMeal',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: primary,
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        onTap: () {},
-                        borderRadius: BorderRadius.circular(8),
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.location_on,
-                                color: primary,
-                                size: 18,
-                              ),
-                              SizedBox(width: 4),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Pickup Location',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: onSurfaceVariant,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Da Nang, Vietnam',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: onSurface,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Icon(
-                                Icons.keyboard_arrow_down,
-                                size: 16,
-                                color: onSurfaceVariant,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      Stack(
-                        children: [
-                          IconButton(
-                            icon: const Icon(
-                              Icons.notifications_none,
-                              color: onSurface,
-                            ),
-                            onPressed: () {},
-                          ),
-                          Positioned(
-                            top: 8,
-                            right: 8,
-                            child: Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: const BoxDecoration(
-                                color: tertiaryContainer,
-                                shape: BoxShape.circle,
-                              ),
-                              constraints: const BoxConstraints(
-                                minWidth: 16,
-                                minHeight: 16,
-                              ),
-                              child: const Text(
-                                '2',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      GestureDetector(
-                        onTap: () => context.push(RoutePaths.profile),
-                        child: const CircleAvatar(
-                          radius: 16,
-                          backgroundColor: Color(0xFFDAE2FD),
-                          child: Icon(
-                            Icons.person,
-                            size: 18,
-                            color: Color(0xFF006B2C),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+              const Spacer(),
+              IconButton(
+                tooltip: localizeAppText(context, 'Hồ sơ'),
+                icon: const Icon(Icons.person_outline_rounded),
+                onPressed: () => context.push(RoutePaths.profile),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1820,13 +756,13 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                 children: [
                   _buildNavItem(
                     icon: Icons.eco_rounded,
-                    label: 'Home',
+                    label: 'Trang chủ',
                     isActive: false,
                     onTap: () => context.go(RoutePaths.home),
                   ),
                   _buildNavItem(
                     icon: Icons.near_me_rounded,
-                    label: 'Food Map',
+                    label: 'Bản đồ',
                     isActive: false,
                     onTap: () => context.go(RoutePaths.mapSearch),
                   ),
@@ -1859,13 +795,13 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
                   ),
                   _buildNavItem(
                     icon: Icons.auto_awesome_rounded,
-                    label: 'AI Copilot',
+                    label: 'Gợi ý món',
                     isActive: true,
                     onTap: () {},
                   ),
                   _buildNavItem(
                     icon: Icons.person_outline_rounded,
-                    label: 'Profile',
+                    label: 'Hồ sơ',
                     isActive: false,
                     onTap: () => context.push(RoutePaths.profile),
                   ),
@@ -1906,7 +842,7 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen>
           children: [
             Icon(icon, size: 22, color: isActive ? primary : onSurfaceVariant),
             const SizedBox(height: 2),
-            Text(
+            AppText(
               label,
               style: TextStyle(
                 fontSize: 10,

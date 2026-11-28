@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/login_success_screen.dart';
 import '../../features/auth/presentation/screens/otp_verification_screen.dart';
 import '../../features/auth/presentation/screens/role_selection_screen.dart';
 import '../../features/chat/presentation/screens/chat_screen.dart';
@@ -13,6 +16,7 @@ import '../../features/listings/presentation/screens/create_listing_screen.dart'
 import '../../features/listings/presentation/screens/listing_detail_screen.dart';
 import '../../features/map_search/presentation/screens/home_map_search_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../features/profile/presentation/screens/settings_screen.dart';
 import '../../features/recipe_copilot/presentation/screens/recipe_copilot_screen.dart';
 import '../../features/recipe_copilot/presentation/screens/recipe_detail_screen.dart';
 import '../../features/reservation/presentation/screens/qr_scanner_screen.dart';
@@ -25,8 +29,8 @@ class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
     notifyListeners();
     _subscription = stream.asBroadcastStream().listen(
-      (dynamic _) => notifyListeners(),
-    );
+          (dynamic _) => notifyListeners(),
+        );
   }
 
   late final StreamSubscription<dynamic> _subscription;
@@ -46,21 +50,50 @@ final GoRouter appRouter = GoRouter(
   initialLocation: RoutePaths.login,
   refreshListenable:
       GoRouterRefreshStream(FirebaseAuth.instance.authStateChanges()),
-  redirect: (BuildContext context, GoRouterState state) {
+  redirect: (BuildContext context, GoRouterState state) async {
     final location = state.uri.path;
     final isLoggedIn = FirebaseAuth.instance.currentUser != null;
 
-    final isAuthRoute = location == RoutePaths.login ||
-        location == RoutePaths.otpVerification;
+    final isAuthRoute =
+        location == RoutePaths.login || location == RoutePaths.otpVerification;
 
     // 1. Chưa đăng nhập: chỉ cho phép vào /login hoặc /otp-verification
     if (!isLoggedIn) {
       return isAuthRoute ? null : RoutePaths.login;
     }
 
-    // 2. Đã đăng nhập: không cho phép quay lại /login hoặc /otp-verification
-    if (isAuthRoute || location == '/') {
-      return RoutePaths.home;
+    // Firebase may emit the signed-in event before the OTP screen finishes
+    // its own navigation callback. Keep the success step in the flow.
+    if (location == RoutePaths.otpVerification) {
+      return RoutePaths.loginSuccess;
+    }
+
+    // Always pass authenticated sessions through the success gate. It checks
+    // whether the profile has a role and sends first-time users to onboarding.
+    if (location == RoutePaths.login || location == '/') {
+      return RoutePaths.loginSuccess;
+    }
+
+    // Enforce profile setup from Firestore as the source of truth. This also
+    // catches stale in-memory auth state and direct links to /home.
+    if (location == RoutePaths.home) {
+      try {
+        final profile = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(FirebaseAuth.instance.currentUser!.uid)
+            .get();
+        final data = profile.data();
+        final hasRole = data?['role'] != null;
+        final hasDisplayName =
+            (data?['displayName'] as String?)?.trim().isNotEmpty ?? false;
+        final hasPhoneNumber =
+            (data?['phoneNumber'] as String?)?.trim().isNotEmpty ?? false;
+        if (!hasRole || !hasDisplayName || !hasPhoneNumber) {
+          return RoutePaths.onboardingRole;
+        }
+      } catch (_) {
+        // Keep routing available if Firestore is temporarily unreachable.
+      }
     }
 
     // Cho phép đi tiếp vào các route bình thường
@@ -74,6 +107,10 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: RoutePaths.otpVerification,
       builder: (context, state) => const OtpVerificationScreen(),
+    ),
+    GoRoute(
+      path: RoutePaths.loginSuccess,
+      builder: (context, state) => const LoginSuccessScreen(),
     ),
     GoRoute(
       path: RoutePaths.onboardingRole,
@@ -135,6 +172,10 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const ProfileScreen(),
     ),
     GoRoute(
+      path: RoutePaths.settings,
+      builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
       path: RoutePaths.storeProfile,
       builder: (context, state) {
         final id = state.pathParameters['id'] ?? '';
@@ -142,6 +183,6 @@ final GoRouter appRouter = GoRouter(
       },
     ),
   ],
-  errorBuilder: (context, state) =>
-      Scaffold(body: Center(child: Text('Không tìm thấy trang: ${state.uri}'))),
+  errorBuilder: (context, state) => Scaffold(
+      body: Center(child: AppText('Không tìm thấy trang: ${state.uri}'))),
 );

@@ -4,6 +4,7 @@ class UserModel extends UserEntity {
   const UserModel({
     required super.id,
     required super.phoneNumber,
+    super.email,
     super.displayName,
     super.avatarUrl,
     super.role,
@@ -20,6 +21,7 @@ class UserModel extends UserEntity {
     return UserModel(
       id: id,
       phoneNumber: map['phoneNumber'] as String? ?? '',
+      email: map['email'] as String?,
       displayName: map['displayName'] as String?,
       avatarUrl: map['avatarUrl'] as String?,
       role: map['role'] != null
@@ -43,6 +45,7 @@ class UserModel extends UserEntity {
   Map<String, dynamic> toMap() {
     return {
       'phoneNumber': phoneNumber,
+      'email': email,
       'displayName': displayName,
       'avatarUrl': avatarUrl,
       'role': role?.name,
@@ -69,6 +72,7 @@ class UserModel extends UserEntity {
     return UserModel(
       id: id,
       phoneNumber: phoneNumber,
+      email: email,
       displayName: displayName ?? this.displayName,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       role: role ?? this.role,

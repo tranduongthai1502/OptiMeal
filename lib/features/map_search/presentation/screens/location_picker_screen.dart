@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' hide Path;
@@ -56,7 +57,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     if (pos == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
+          content: AppText(
             'Chưa lấy được vị trí GPS. Hãy bật GPS và thử lại.',
           ),
           backgroundColor: AppColors.warning,
@@ -73,7 +74,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     if (_selectedPosition == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Vui lòng bấm lên bản đồ để chọn vị trí.'),
+          content: AppText('Vui lòng bấm lên bản đồ để chọn vị trí.'),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -94,12 +95,11 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
           )
         : null;
 
-    final initialCenter =
-        widget.initialPosition ?? userLatLng ?? _kDanang;
+    final initialCenter = widget.initialPosition ?? userLatLng ?? _kDanang;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chọn vị trí ghim đơn'),
+        title: const AppText('Chọn vị trí ghim đơn'),
         backgroundColor: AppColors.surfaceLowest,
         foregroundColor: AppColors.onSurface,
         elevation: 0,
@@ -107,7 +107,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
           TextButton.icon(
             onPressed: _useCurrentLocation,
             icon: const Icon(Icons.my_location_rounded, size: 16),
-            label: const Text('Vị trí của tôi'),
+            label: const AppText('Vị trí của tôi'),
           ),
         ],
       ),
@@ -123,8 +123,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate:
-                    'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
+                urlTemplate: 'https://tile.openstreetmap.de/{z}/{x}/{y}.png',
                 fallbackUrl:
                     'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
                 subdomains: const ['a', 'b', 'c'],
@@ -189,8 +188,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
             left: 16,
             right: 16,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: AppColors.surfaceLowest.withValues(alpha: 0.93),
                 borderRadius: BorderRadius.circular(10),
@@ -198,7 +196,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                   BoxShadow(color: Color(0x0F000000), blurRadius: 6),
                 ],
               ),
-              child: const Text(
+              child: const AppText(
                 'Bấm lên bản đồ để đặt ghim vị trí đơn.',
                 style: TextStyle(
                   fontSize: 13,
@@ -227,7 +225,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                     BoxShadow(color: Color(0x0F000000), blurRadius: 6),
                   ],
                 ),
-                child: Text(
+                child: AppText(
                   'Lat: ${_selectedPosition!.latitude.toStringAsFixed(6)}'
                   '   Lng: ${_selectedPosition!.longitude.toStringAsFixed(6)}',
                   style: const TextStyle(
@@ -259,7 +257,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                 ),
               ),
               icon: const Icon(Icons.check_rounded, size: 18),
-              label: const Text(
+              label: const AppText(
                 'Xác nhận vị trí',
                 style: TextStyle(
                   fontSize: 15,
@@ -273,4 +271,3 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
     );
   }
 }
-

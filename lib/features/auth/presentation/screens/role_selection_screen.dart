@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../domain/entities/user_entity.dart';
+import '../../domain/usecases/phone_number_formatter.dart';
 import '../providers/auth_provider.dart';
 
 class RoleSelectionScreen extends ConsumerStatefulWidget {
@@ -20,19 +23,23 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   final _formKey = GlobalKey<FormState>();
   UserRole _selectedRole = UserRole.individual;
   final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
   Future<void> _handleConfirmRole() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final success = await ref
-        .read(authStateProvider.notifier)
-        .selectRole(_selectedRole, displayName: _nameController.text.trim());
+    final success = await ref.read(authStateProvider.notifier).selectRole(
+          role: _selectedRole,
+          displayName: _nameController.text,
+          phoneNumber: _phoneController.text,
+        );
 
     if (!mounted) return;
 
@@ -42,7 +49,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
       final error = ref.read(authStateProvider).errorMessage;
       if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error), backgroundColor: AppColors.error),
+          SnackBar(content: AppText(error), backgroundColor: AppColors.error),
         );
       }
     }
@@ -51,10 +58,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chọn vai trò sử dụng'),
+        title: AppText(isEnglish ? 'Choose your role' : 'Chọn vai trò sử dụng'),
         automaticallyImplyLeading: false,
       ),
       body: SafeArea(
@@ -65,13 +73,17 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Bạn tham gia OptiMeal với tư cách nào?',
+                AppText(
+                  isEnglish
+                      ? 'How will you use OptiMeal?'
+                      : 'Bạn tham gia OptiMeal với tư cách nào?',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Điều này giúp chúng tôi cá nhân hóa trải nghiệm chia sẻ thực phẩm phù hợp với bạn.',
+                AppText(
+                  isEnglish
+                      ? 'This helps us tailor the food-sharing experience to you.'
+                      : 'Điều này giúp chúng tôi cá nhân hóa trải nghiệm chia sẻ thực phẩm phù hợp với bạn.',
                   style: TextStyle(
                     fontSize: 14,
                     color: AppColors.textSecondaryLight,
@@ -82,9 +94,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 // Individual Card Option
                 _buildRoleCard(
                   role: UserRole.individual,
-                  title: 'Cá nhân / Hộ gia đình',
-                  description:
-                      'Chia sẻ thức ăn còn dư hoặc tìm kiếm món ăn miễn phí/giá rẻ quanh bạn.',
+                  title: isEnglish
+                      ? 'Individual / Household'
+                      : 'Cá nhân / Hộ gia đình',
+                  description: isEnglish
+                      ? 'Share surplus food or find free and affordable meals nearby.'
+                      : 'Chia sẻ thức ăn còn dư hoặc tìm kiếm món ăn miễn phí/giá rẻ quanh bạn.',
                   icon: Icons.person_rounded,
                 ),
 
@@ -93,9 +108,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 // Store Card Option
                 _buildRoleCard(
                   role: UserRole.store,
-                  title: 'Cửa hàng / Nhà hàng / Siêu thị',
-                  description:
-                      'Tiệm bánh, quán ăn, siêu thị muốn giải cứu thực phẩm cuối ngày và giảm lãng phí.',
+                  title: isEnglish
+                      ? 'Store / Restaurant / Supermarket'
+                      : 'Cửa hàng / Nhà hàng / Siêu thị',
+                  description: isEnglish
+                      ? 'Rescue end-of-day food and reduce waste at your business.'
+                      : 'Tiệm bánh, quán ăn, siêu thị muốn giải cứu thực phẩm cuối ngày và giảm lãng phí.',
                   icon: Icons.storefront_rounded,
                 ),
 
@@ -104,9 +122,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 // Charity Kitchen Card Option
                 _buildRoleCard(
                   role: UserRole.charityKitchen,
-                  title: 'Bếp ăn từ thiện / Điểm thiện nguyện',
-                  description:
-                      'Nhận mẻ nguyên liệu số lượng lớn để nấu suất ăn từ thiện và chia sẻ điểm phát cơm miễn phí.',
+                  title: isEnglish
+                      ? 'Community Kitchen / Charity'
+                      : 'Bếp ăn từ thiện / Điểm thiện nguyện',
+                  description: isEnglish
+                      ? 'Receive bulk ingredients to prepare charity meals and share free meal locations.'
+                      : 'Nhận mẻ nguyên liệu số lượng lớn để nấu suất ăn từ thiện và chia sẻ điểm phát cơm miễn phí.',
                   icon: Icons.volunteer_activism_rounded,
                 ),
 
@@ -115,19 +136,48 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                   controller: _nameController,
                   decoration: InputDecoration(
                     labelText: _selectedRole == UserRole.store
-                        ? 'Tên cửa hàng / thương hiệu'
+                        ? (isEnglish
+                            ? 'Store / business name'
+                            : 'Tên cửa hàng / thương hiệu')
                         : _selectedRole == UserRole.charityKitchen
-                            ? 'Tên bếp ăn từ thiện / Tổ chức'
-                            : 'Họ và tên của bạn',
+                            ? (isEnglish
+                                ? 'Charity / organization name'
+                                : 'Tên bếp ăn từ thiện / Tổ chức')
+                            : (isEnglish ? 'Your name' : 'Họ và tên của bạn'),
                     prefixIcon: const Icon(Icons.badge_outlined),
                   ),
                   validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Vui lòng nhập tên của bạn'
+                      ? (isEnglish
+                          ? 'Please enter your name'
+                          : 'Vui lòng nhập tên của bạn')
                       : null,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+(). -]')),
+                  ],
+                  decoration: InputDecoration(
+                    labelText:
+                        localizeAppText(context, 'Số điện thoại liên hệ'),
+                    hintText: localizeAppText(context, 'Ví dụ: 0912345678'),
+                    prefixIcon: const Icon(Icons.phone_outlined),
+                  ),
+                  validator: (value) =>
+                      normalizeVietnamesePhoneNumber(value?.trim() ?? '') ==
+                              null
+                          ? localizeAppText(
+                              context,
+                              'Số điện thoại Việt Nam không hợp lệ. Hãy nhập đủ 10 chữ số.',
+                            )
+                          : null,
                 ),
                 const SizedBox(height: 32),
                 PrimaryButton(
-                  label: 'Bắt đầu sử dụng',
+                  label: isEnglish ? 'Get started' : 'Bắt đầu sử dụng',
                   isLoading: authState.isLoading,
                   onPressed: _handleConfirmRole,
                 ),
@@ -187,7 +237,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  AppText(
                     title,
                     style: TextStyle(
                       fontSize: 16,
@@ -198,7 +248,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
+                  AppText(
                     description,
                     style: const TextStyle(
                       fontSize: 13,

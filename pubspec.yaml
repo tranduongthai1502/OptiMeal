@@ -47,6 +47,7 @@ dependencies:
   latlong2: ^0.10.1
   http: ^1.2.1
   url_launcher: ^6.3.0
+  flutter_dotenv: ^5.2.1
 
 dev_dependencies:
   flutter_test:
@@ -61,3 +62,4 @@ flutter:
 
   assets:
     - assets/images/
+    - .env

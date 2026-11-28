@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// "Have leftover food? Post Now" banner shown at the bottom of the Home feed.
@@ -35,7 +36,7 @@ class DonorCalloutBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   'Have leftover food?',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -44,7 +45,7 @@ class DonorCalloutBanner extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: 2),
-                Text(
+                AppText(
                   'List surplus in 45 seconds & feed locals',
                   style: TextStyle(
                     fontSize: 12,
@@ -65,7 +66,7 @@ class DonorCalloutBanner extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Text(
+            child: const AppText(
               'Post Now',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),

@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -127,16 +129,21 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final locationState = ref.watch(locationProvider);
     final user = ref.watch(authStateProvider).user;
     final accountLabel = user != null
         ? (user.displayName != null && user.displayName!.isNotEmpty
             ? user.displayName
-            : (user.phoneNumber.isNotEmpty ? user.phoneNumber : 'Đã đăng nhập'))
-        : 'Chưa đăng nhập';
+            : (user.phoneNumber.isNotEmpty
+                ? user.phoneNumber
+                : (isEnglish ? 'Signed in' : 'Đã đăng nhập')))
+        : (isEnglish ? 'Not signed in' : 'Chưa đăng nhập');
     final locationLabel = locationState.hasPosition
         ? accountLabel
-        : 'Bật định vị để tìm món gần bạn';
+        : (isEnglish
+            ? 'Enable location to find food near you'
+            : 'Bật định vị để tìm món gần bạn');
 
     return Scaffold(
       backgroundColor: AppColors.bgSurface,
@@ -186,7 +193,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                           loading: () => const Center(
                             child: CircularProgressIndicator(),
                           ),
-                          error: (error, _) => Text(
+                          error: (error, _) => AppText(
                             'Không tải được tin thực phẩm: $error',
                             style: const TextStyle(color: AppColors.error),
                           ),
@@ -197,7 +204,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                             if (activeListings.isEmpty) {
                               return const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 24.0),
-                                child: Text(
+                                child: AppText(
                                   'Chưa có tin thực phẩm nào được ghim. Bạn hãy là người đầu tiên ghim thực phẩm nhé!',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
@@ -245,6 +252,27 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                 locationLabel: locationLabel,
                 onLocationTap: () => context.push(RoutePaths.mapSearch),
                 onProfileTap: () => context.push(RoutePaths.profile),
+                onSettingsTap: () => context.push(RoutePaths.settings),
+                onHelpTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: AppConstants.appName,
+                  applicationVersion: '1.0.0',
+                  children: [
+                    AppText(
+                      Localizations.localeOf(context).languageCode == 'en'
+                          ? 'OptiMeal connects the community to share and receive food that is still safe to eat, helping reduce food waste.'
+                          : 'OptiMeal kết nối cộng đồng để chia sẻ và nhận thực phẩm còn sử dụng được, góp phần giảm lãng phí thực phẩm.',
+                    ),
+                  ],
+                ),
+                onLogoutTap: () async {
+                  await ref.read(authStateProvider.notifier).signOut();
+                  if (context.mounted) context.go(RoutePaths.login);
+                },
+                displayName: user?.displayName,
+                email: user?.email,
+                phoneNumber: user?.phoneNumber,
+                avatarUrl: user?.avatarUrl,
               ),
             ),
           ),

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/primary_button.dart';
-import '../../domain/usecases/phone_number_formatter.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/google_sign_in_button.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -17,151 +17,117 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final _phoneController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
+  bool _showGoogleSuccess = false;
 
-  @override
-  void dispose() {
-    _phoneController.dispose();
-    super.dispose();
-  }
+  Future<void> _signInWithGoogle(BuildContext context, WidgetRef ref) async {
+    final success =
+        await ref.read(authStateProvider.notifier).signInWithGoogle();
+    if (!context.mounted) return;
 
-  Future<void> _handleSendOtp() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final normalizedPhoneNumber =
-        normalizeVietnamesePhoneNumber(_phoneController.text);
-    if (normalizedPhoneNumber == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nhập số điện thoại Việt Nam gồm đủ 10 chữ số.'),
-          backgroundColor: AppColors.error,
-        ),
+    if (success) {
+      setState(() => _showGoogleSuccess = true);
+      await Future<void>.delayed(const Duration(milliseconds: 550));
+      if (!context.mounted) return;
+      final hasSelectedRole =
+          ref.read(authStateProvider).user?.hasSelectedRole ?? false;
+      // Firebase's auth stream can redirect away from /login before this
+      // callback runs. Decide onboarding from the profile returned by the
+      // completed Google sign-in and navigate there explicitly for new users.
+      context.go(
+        hasSelectedRole ? RoutePaths.loginSuccess : RoutePaths.onboardingRole,
       );
       return;
     }
 
-    _phoneController.value = TextEditingValue(
-      text: normalizedPhoneNumber,
-      selection: TextSelection.collapsed(offset: normalizedPhoneNumber.length),
-    );
-    final success = await ref
-        .read(authStateProvider.notifier)
-        .sendOtp(normalizedPhoneNumber);
-
-    if (!mounted) return;
-
-    if (success) {
-      await context.push(RoutePaths.otpVerification);
-    } else {
-      final error = ref.read(authStateProvider).errorMessage;
-      if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error), backgroundColor: AppColors.error),
-        );
-      }
+    final message = ref.read(authStateProvider).errorMessage;
+    if (message != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: AppText(message), backgroundColor: AppColors.error),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
 
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 36.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 40),
-                Center(
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryContainer,
-                      borderRadius: BorderRadius.circular(24),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 24),
+                  Center(
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      width: 120,
+                      height: 120,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.eco_rounded,
+                        size: 56,
+                        color: AppColors.primary,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.eco_rounded,
-                      size: 48,
-                      color: AppColors.primary,
+                  ),
+                  const SizedBox(height: 12),
+                  AppText(
+                    isEnglish
+                        ? 'Share food. Reduce waste.'
+                        : AppConstants.appTagline,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: AppColors.textSecondaryLight,
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  AppConstants.appName,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primary,
-                    letterSpacing: -0.5,
+                  const SizedBox(height: 48),
+                  AppText(
+                    isEnglish ? 'Sign in / Sign up' : 'Đăng nhập / Đăng ký',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                   ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  AppConstants.appTagline,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: AppColors.textSecondaryLight,
+                  const SizedBox(height: 8),
+                  AppText(
+                    isEnglish
+                        ? 'Continue to OptiMeal with your Google account.'
+                        : 'Dùng tài khoản Google để tiếp tục với OptiMeal.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.textSecondaryLight,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 48),
-                const Text(
-                  'Đăng nhập / Đăng ký',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Nhập số điện thoại của bạn để nhận mã xác thực OTP.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: AppColors.textSecondaryLight,
+                  const SizedBox(height: 28),
+                  Center(
+                    child: GoogleSignInButton(
+                      onPressed: authState.isLoading || _showGoogleSuccess
+                          ? null
+                          : () => _signInWithGoogle(context, ref),
+                      isLoading: authState.isLoading,
+                      isSuccess: _showGoogleSuccess,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Số điện thoại',
-                    hintText: '0987 654 321',
-                    prefixIcon: Icon(Icons.phone_outlined),
+                  const SizedBox(height: 24),
+                  AppText(
+                    isEnglish
+                        ? 'By signing in, you agree to OptiMeal’s Terms of Use and sustainable food protection policy.'
+                        : 'Bằng việc đăng nhập, bạn đồng ý với Điều khoản sử dụng và Chính sách bảo vệ thực phẩm bền vững của OptiMeal.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondaryLight,
+                      height: 1.4,
+                    ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Vui lòng nhập số điện thoại';
-                    }
-                    if (normalizeVietnamesePhoneNumber(value) == null) {
-                      return 'Nhập số điện thoại Việt Nam hợp lệ';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 28),
-                PrimaryButton(
-                  label: 'Tiếp tục',
-                  isLoading: authState.isLoading,
-                  icon: Icons.arrow_forward_rounded,
-                  onPressed: _handleSendOtp,
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Bằng việc đăng nhập, bạn đồng ý với Điều khoản sử dụng và Chính sách bảo vệ thực phẩm bền vững của OptiMeal.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondaryLight,
-                    height: 1.4,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

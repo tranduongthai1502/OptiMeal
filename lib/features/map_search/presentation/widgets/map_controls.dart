@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// Category pill model for the horizontal category filter on the map.
@@ -85,8 +86,11 @@ class MapSearchBar extends StatelessWidget {
                       fontSize: 14,
                       color: AppColors.onSurface,
                     ),
-                    decoration: const InputDecoration(
-                      hintText: 'Search bread, meals, kitchens...',
+                    decoration: InputDecoration(
+                      hintText: localizeAppText(
+                        context,
+                        'Search bread, meals, kitchens...',
+                      ),
                       border: InputBorder.none,
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
@@ -147,7 +151,7 @@ class MapSearchBar extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: Text(
+                    child: AppText(
                       '$activeFilterCount',
                       style: const TextStyle(
                         color: Colors.white,
@@ -234,7 +238,7 @@ class _CategoryPill extends StatelessWidget {
                     : (category.color ?? AppColors.onSurface),
               ),
               const SizedBox(width: 6),
-              Text(
+              AppText(
                 category.label,
                 style: TextStyle(
                   fontSize: 12,
@@ -278,7 +282,7 @@ class RadiusSelectorPill extends StatelessWidget {
             children: [
               const Icon(Icons.radar, color: AppColors.primary, size: 16),
               const SizedBox(width: 4),
-              Text(
+              AppText(
                 label,
                 style: const TextStyle(
                   fontSize: 11,

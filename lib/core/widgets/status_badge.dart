@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../theme/app_colors.dart';
 
@@ -53,7 +54,7 @@ class StatusBadge extends StatelessWidget {
         color: backgroundColor,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(
+      child: AppText(
         label,
         style: TextStyle(
           color: textColor,

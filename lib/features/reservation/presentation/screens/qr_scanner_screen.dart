@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -49,7 +50,8 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Xác nhận giao nhận thành công! Đã hoàn tất chia sẻ.'),
+          content:
+              AppText('Xác nhận giao nhận thành công! Đã hoàn tất chia sẻ.'),
           backgroundColor: AppColors.primary,
         ),
       );
@@ -57,7 +59,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mã QR không khớp với lượt giữ chỗ này.'),
+          content: AppText('Mã QR không khớp với lượt giữ chỗ này.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -69,7 +71,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Quét mã QR xác nhận'),
+        title: const AppText('Quét mã QR xác nhận'),
         actions: [
           IconButton(
             icon: ValueListenableBuilder<MobileScannerState>(
@@ -124,7 +126,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                     color: Colors.black.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
+                  child: const AppText(
                     'Hướng camera về phía mã QR trên điện thoại người nhận',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 13),

@@ -12,12 +12,14 @@ class UpdateUserRoleUseCase {
   Future<Either<Failure, UserEntity>> call({
     required String userId,
     required UserRole role,
-    String? displayName,
+    required String displayName,
+    required String phoneNumber,
   }) {
     return repository.updateUserRole(
       userId: userId,
       role: role,
       displayName: displayName,
+      phoneNumber: phoneNumber,
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
@@ -26,7 +27,7 @@ class ReputationBadge extends StatelessWidget {
         children: [
           const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             score.toStringAsFixed(1),
             style: const TextStyle(
               fontSize: 12,
@@ -36,7 +37,7 @@ class ReputationBadge extends StatelessWidget {
           ),
           if (totalReviews > 0) ...[
             const SizedBox(width: 4),
-            Text(
+            AppText(
               '($totalReviews)',
               style: const TextStyle(
                 fontSize: 11,

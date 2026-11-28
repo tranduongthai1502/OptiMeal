@@ -40,6 +40,21 @@ flutter build ipa --dart-define=ORS_API_KEY=your_api_key_here
 | Biến | Mô tả | Bắt buộc? |
 |---|---|---|
 | `ORS_API_KEY` | API key OpenRouteService | Có (để dùng chỉ đường) |
+| API key Gemini | Cấu hình trực tiếp trong `gemini_recipe_service.dart` | Có (để tạo gợi ý công thức) |
+
+### Chạy tính năng gợi ý công thức bằng Gemini
+
+1. Tạo API key tại [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Tạo file `.env` cạnh `pubspec.yaml` (có thể sao chép `.env.example`) và đặt key vào dòng `GEMINI_API_KEY`.
+3. Chạy app bình thường:
+
+```bash
+flutter run
+```
+
+`.env` đã được thêm vào `.gitignore`; đừng commit key thật lên Git. App đọc key từ file này khi khởi động.
+Khi Gemini trả lỗi hết quota (`429` / `RESOURCE_EXHAUSTED`), app sẽ dừng các lần gọi tiếp
+trong phiên hiện tại và yêu cầu người dùng thử lại sau khi quota được cấp lại.
 
 ---
 

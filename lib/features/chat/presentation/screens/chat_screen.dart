@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -41,7 +42,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final user = ref.read(authStateProvider).user;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng đăng nhập để gửi tin nhắn.')),
+        const SnackBar(content: AppText('Vui lòng đăng nhập để gửi tin nhắn.')),
       );
       return;
     }
@@ -55,7 +56,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!mounted) return;
     result.fold(
       (failure) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(failure.message)),
+        SnackBar(content: AppText(failure.message)),
       ),
       (_) => _textController.clear(),
     );
@@ -73,8 +74,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Trao đổi lấy thực phẩm', style: TextStyle(fontSize: 16)),
-            Text(
+            AppText('Trao đổi lấy thực phẩm', style: TextStyle(fontSize: 16)),
+            AppText(
               'Tự đến lấy (Self-pickup)',
               style: TextStyle(fontSize: 11, color: AppColors.primaryLight),
             ),
@@ -86,10 +87,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Expanded(
             child: messagesAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, _) => Center(child: Text('Lỗi: $err')),
+              error: (err, _) => Center(child: AppText('Lỗi: $err')),
               data: (messages) {
                 if (messages.isEmpty) {
-                  return const Center(child: Text('Chưa có tin nhắn.'));
+                  return const Center(child: AppText('Chưa có tin nhắn.'));
                 }
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
@@ -121,7 +122,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ? CrossAxisAlignment.end
                               : CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            AppText(
                               msg.text,
                               style: TextStyle(
                                 color: isMe
@@ -131,7 +132,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            AppText(
                               DateTimeUtils.formatTime(msg.sentAt),
                               style: TextStyle(
                                 color: isMe
@@ -162,8 +163,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: _textController,
-                      decoration: const InputDecoration(
-                        hintText: 'Nhắn tin cho người cho thực phẩm...',
+                      decoration: InputDecoration(
+                        hintText: localizeAppText(
+                          context,
+                          'Nhắn tin cho người cho thực phẩm...',
+                        ),
                         border: InputBorder.none,
                         focusedBorder: InputBorder.none,
                         enabledBorder: InputBorder.none,

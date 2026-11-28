@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -25,7 +26,7 @@ class ListingDetailScreen extends ConsumerWidget {
     final listingAsync = ref.watch(listingDetailProvider(listingId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Chi tiết thực phẩm')),
+      appBar: AppBar(title: const AppText('Chi tiết thực phẩm')),
       body: listingAsync.when(
         loading: () =>
             const AppLoadingIndicator(message: 'Đang tải thông tin...'),
@@ -87,7 +88,7 @@ class ListingDetailScreen extends ConsumerWidget {
                                           color: Colors.white,
                                         ),
                                         const SizedBox(width: 4),
-                                        Text(
+                                        AppText(
                                           '${listing.photos.length} ảnh',
                                           style: const TextStyle(
                                             color: Colors.white,
@@ -122,7 +123,7 @@ class ListingDetailScreen extends ConsumerWidget {
                                 color: AppColors.secondary,
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Text(
+                              child: AppText(
                                 '${listing.price?.toInt() ?? 0} đ',
                                 style: const TextStyle(
                                   color: Colors.white,
@@ -136,7 +137,7 @@ class ListingDetailScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text(
+                      AppText(
                         listing.title,
                         style: const TextStyle(
                           fontSize: 22,
@@ -162,7 +163,7 @@ class ListingDetailScreen extends ConsumerWidget {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text(
+                              child: AppText(
                                 'Hạn sử dụng: ${DateTimeUtils.formatDateTime(listing.expiresAt)}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
@@ -176,7 +177,7 @@ class ListingDetailScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 20),
 
-                      const Text(
+                      const AppText(
                         'Mô tả thực phẩm',
                         style: TextStyle(
                           fontSize: 16,
@@ -184,7 +185,7 @@ class ListingDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
+                      AppText(
                         listing.description,
                         style: const TextStyle(
                           fontSize: 14,
@@ -212,7 +213,7 @@ class ListingDetailScreen extends ConsumerWidget {
                                   color: AppColors.primary,
                                 ),
                                 SizedBox(width: 8),
-                                Text(
+                                AppText(
                                   'Thông tin tự đến lấy (Self-pickup)',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
@@ -222,12 +223,12 @@ class ListingDetailScreen extends ConsumerWidget {
                               ],
                             ),
                             const Divider(height: 20),
-                            Text(
+                            AppText(
                               'Địa điểm: ${listing.addressText}',
                               style: const TextStyle(fontSize: 13, height: 1.4),
                             ),
                             const SizedBox(height: 8),
-                            Text(
+                            AppText(
                               'Khung giờ nhận: ${DateTimeUtils.formatPickupWindow(listing.pickupWindowStart, listing.pickupWindowEnd)}',
                               style: const TextStyle(
                                 fontSize: 13,
@@ -245,7 +246,7 @@ class ListingDetailScreen extends ConsumerWidget {
                                     color: AppColors.secondary,
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
+                                  AppText(
                                     'Ảnh điểm nhận ngoài đời (${listing.locationPhotos.length})',
                                     style: const TextStyle(
                                       fontSize: 13,
@@ -284,7 +285,7 @@ class ListingDetailScreen extends ConsumerWidget {
 
                       if (listing.allergenTags.isNotEmpty) ...[
                         const SizedBox(height: 20),
-                        const Text(
+                        const AppText(
                           'Thành phần có thể gây dị ứng',
                           style: TextStyle(
                             fontSize: 14,
@@ -297,7 +298,7 @@ class ListingDetailScreen extends ConsumerWidget {
                           children: listing.allergenTags
                               .map(
                                 (tag) => Chip(
-                                  label: Text(
+                                  label: AppText(
                                     tag,
                                     style: const TextStyle(fontSize: 12),
                                   ),
@@ -353,7 +354,7 @@ class ListingDetailScreen extends ConsumerWidget {
                       if (user == null) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Vui lòng đăng nhập để giữ chỗ.'),
+                            content: AppText('Vui lòng đăng nhập để giữ chỗ.'),
                             backgroundColor: AppColors.error,
                           ),
                         );
@@ -362,8 +363,8 @@ class ListingDetailScreen extends ConsumerWidget {
                       if (user.id == listing.ownerId) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content:
-                                Text('Bạn không thể giữ chỗ cho tin của mình.'),
+                            content: AppText(
+                                'Bạn không thể giữ chỗ cho tin của mình.'),
                           ),
                         );
                         return;

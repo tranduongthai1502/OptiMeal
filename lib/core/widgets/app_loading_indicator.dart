@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../theme/app_colors.dart';
 
@@ -19,7 +20,7 @@ class AppLoadingIndicator extends StatelessWidget {
           ),
           if (message != null) ...[
             const SizedBox(height: 12),
-            Text(
+            AppText(
               message!,
               style: const TextStyle(
                 color: AppColors.textSecondaryLight,

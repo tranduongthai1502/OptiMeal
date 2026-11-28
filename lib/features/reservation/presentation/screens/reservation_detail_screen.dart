@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -31,7 +32,7 @@ class ReservationDetailScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Thông tin giữ chỗ')),
+      appBar: AppBar(title: const AppText('Thông tin giữ chỗ')),
       body: reservationAsync.when(
         loading: () =>
             const AppLoadingIndicator(message: 'Đang tải thông tin giữ chỗ...'),
@@ -62,7 +63,7 @@ class ReservationDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Giữ chỗ nhận thực phẩm'),
+        title: const AppText('Giữ chỗ nhận thực phẩm'),
         actions: [
           IconButton(
             icon: const Icon(Icons.chat_outlined),
@@ -103,7 +104,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         size: 48,
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      const AppText(
                         'GIAO NHẬN THÀNH CÔNG',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -112,7 +113,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      const AppText(
                         'Cảm ơn bạn đã đồng hành cứu trợ thực phẩm cùng cộng đồng!',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -127,7 +128,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         size: 48,
                       ),
                       const SizedBox(height: 8),
-                      const Text(
+                      const AppText(
                         'ĐÃ HẾT HẠN GIỮ CHỖ',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -136,7 +137,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      const AppText(
                         'Thời gian giữ chỗ 20 phút đã kết thúc. Thực phẩm đã được trả lại danh sách cộng đồng.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -154,7 +155,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                             size: 24,
                           ),
                           const SizedBox(width: 8),
-                          Text(
+                          AppText(
                             DateTimeUtils.formatCountdown(remainingTime),
                             style: const TextStyle(
                               fontSize: 36,
@@ -166,7 +167,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      const AppText(
                         'Thời gian giữ chỗ còn lại (Tự đến lấy)',
                         style: TextStyle(
                           fontSize: 13,
@@ -174,7 +175,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      const AppText(
                         'Vui lòng di chuyển đến địa điểm nhận trước khi đồng hồ về 00:00.',
                         style: TextStyle(
                           fontSize: 12,
@@ -208,7 +209,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                             size: 20,
                           ),
                           SizedBox(width: 8),
-                          Text(
+                          AppText(
                             'XÁC THỰC HAI CHIỀU (DOUBLE-HANDSHAKE)',
                             style: TextStyle(
                               fontSize: 13.5,
@@ -219,7 +220,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      const Text(
+                      const AppText(
                         'Xuất trình mã này cho bên cho quét, hoặc bấm nút bên dưới để quét mã QR của bên cho để hoàn tất bàn giao.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -246,7 +247,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Text(
+                      AppText(
                         'Mã giữ chỗ: ${reservation.id.toUpperCase()}',
                         style: const TextStyle(
                           fontSize: 12,
@@ -260,7 +261,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                           Icons.qr_code_scanner,
                           color: AppColors.primary,
                         ),
-                        label: const Text(
+                        label: const AppText(
                           'Quét mã của bên đối tác (Handshake)',
                         ),
                         onPressed: () {
@@ -282,7 +283,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                   context.push(RoutePaths.qrScannerPath(reservation.id));
                 },
                 icon: const Icon(Icons.qr_code_scanner_rounded),
-                label: const Text('Người cho quét mã xác nhận tại đây'),
+                label: const AppText('Người cho quét mã xác nhận tại đây'),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   side: const BorderSide(color: AppColors.secondary),
@@ -301,12 +302,12 @@ class ReservationDetailScreen extends ConsumerWidget {
                         .cancelReservation();
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Đã hủy giữ chỗ.')),
+                        const SnackBar(content: AppText('Đã hủy giữ chỗ.')),
                       );
                       context.pop();
                     }
                   },
-                  child: const Text(
+                  child: const AppText(
                     'Hủy giữ chỗ (Nhường cho người khác)',
                     style: TextStyle(
                       color: AppColors.error,

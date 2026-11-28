@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -17,7 +18,7 @@ class RecipeDetailScreen extends ConsumerWidget {
     final recipeAsync = ref.watch(recipeDetailProvider(recipeId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Chi tiết công thức nấu lớn')),
+      appBar: AppBar(title: const AppText('Chi tiết công thức nấu lớn')),
       body: recipeAsync.when(
         loading: () =>
             const AppLoadingIndicator(message: 'Đang tải công thức...'),
@@ -53,7 +54,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                               color: AppColors.primaryContainer,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Text(
+                            child: AppText(
                               'Suất ăn: ${recipe.targetPortions} người',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
@@ -62,7 +63,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                             ),
                           ),
                           const Spacer(),
-                          Text(
+                          AppText(
                             'Thời gian: ${recipe.prepTimeMinutes + recipe.cookTimeMinutes} phút',
                             style: const TextStyle(
                               color: AppColors.textSecondaryLight,
@@ -72,7 +73,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Text(
+                      AppText(
                         recipe.title,
                         style: const TextStyle(
                           fontSize: 18,
@@ -80,7 +81,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Text(
+                      AppText(
                         recipe.description,
                         style: const TextStyle(
                           fontSize: 13,
@@ -113,7 +114,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                             size: 20,
                           ),
                           SizedBox(width: 8),
-                          Text(
+                          AppText(
                             'Hướng dẫn sơ chế & An toàn vệ sinh (AI)',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
@@ -130,7 +131,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              const AppText(
                                 '• ',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
@@ -138,7 +139,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                                 ),
                               ),
                               Expanded(
-                                child: Text(
+                                child: AppText(
                                   note,
                                   style: const TextStyle(fontSize: 12.5),
                                 ),
@@ -163,7 +164,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      AppText(
                         'Checklist nguyên liệu & gia vị (${recipe.targetPortions} suất):',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
@@ -187,12 +188,12 @@ class RecipeDetailScreen extends ConsumerWidget {
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(
+                                child: AppText(
                                   ing.name,
                                   style: const TextStyle(fontSize: 13),
                                 ),
                               ),
-                              Text(
+                              AppText(
                                 '${ing.amount.toStringAsFixed(1)} ${ing.unit}',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
@@ -222,7 +223,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      const AppText(
                         'Quy trình chế biến chảo lớn (Batch Steps):',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -241,7 +242,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                               CircleAvatar(
                                 radius: 11,
                                 backgroundColor: AppColors.primaryContainer,
-                                child: Text(
+                                child: AppText(
                                   '$stepIndex',
                                   style: const TextStyle(
                                     fontSize: 11,
@@ -252,7 +253,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: Text(
+                                child: AppText(
                                   stepText,
                                   style: const TextStyle(
                                     fontSize: 13,
@@ -275,7 +276,7 @@ class RecipeDetailScreen extends ConsumerWidget {
                   onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text(
+                        content: AppText(
                           'Đã ghi nhận công thức vào ca nấu! Nguyên liệu đã được trừ khỏi kho lạnh.',
                         ),
                         backgroundColor: AppColors.primary,

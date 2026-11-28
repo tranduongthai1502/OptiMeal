@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
@@ -94,6 +96,7 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final user = ref.watch(authStateProvider).user;
     final locationState = ref.watch(locationProvider);
     final listingsAsync = ref.watch(nearbyListingsStreamProvider);
@@ -102,10 +105,13 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
     final userText = user != null
         ? (user.displayName != null && user.displayName!.isNotEmpty
             ? user.displayName!
-            : (user.phoneNumber.isNotEmpty ? user.phoneNumber : 'Đã đăng nhập'))
-        : 'Chưa đăng nhập';
-    final locationLabel =
-        locationState.hasPosition ? '$userText (Đã bật GPS)' : userText;
+            : (user.phoneNumber.isNotEmpty
+                ? user.phoneNumber
+                : (isEnglish ? 'Signed in' : 'Đã đăng nhập')))
+        : (isEnglish ? 'Not signed in' : 'Chưa đăng nhập');
+    final locationLabel = locationState.hasPosition
+        ? (isEnglish ? '$userText (GPS on)' : '$userText (Đã bật GPS)')
+        : userText;
 
     // Auto-pan lần đầu khi GPS có kết quả
     if (!_hasCenteredOnUser && locationState.hasPosition) {
@@ -261,18 +267,18 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
                           ],
                         ),
                         child: listingsAsync.when(
-                          loading: () => const Text(
+                          loading: () => const AppText(
                             'Đang tải đơn thực phẩm...',
                             style: TextStyle(fontSize: 12),
                           ),
-                          error: (_, __) => const Text(
+                          error: (_, __) => const AppText(
                             'Không tải được dữ liệu. Kiểm tra mạng.',
                             style: TextStyle(
                               fontSize: 12,
                               color: AppColors.error,
                             ),
                           ),
-                          data: (_) => Text(
+                          data: (_) => AppText(
                             visibleListings.isEmpty
                                 ? 'Không có mẻ thực phẩm trong bán kính 20 km.'
                                 : 'Có ${visibleListings.length} mẻ thực phẩm trong bán kính 20 km.',
@@ -296,6 +302,27 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
             child: HomeDashboardAppBar(
               locationLabel: locationLabel,
               onProfileTap: () => context.push(RoutePaths.profile),
+              onSettingsTap: () => context.push(RoutePaths.settings),
+              onHelpTap: () => showAboutDialog(
+                context: context,
+                applicationName: AppConstants.appName,
+                applicationVersion: '1.0.0',
+                children: [
+                  AppText(
+                    Localizations.localeOf(context).languageCode == 'en'
+                        ? 'OptiMeal connects the community to share and receive food that is still safe to eat, helping reduce food waste.'
+                        : 'OptiMeal kết nối cộng đồng để chia sẻ và nhận thực phẩm còn sử dụng được, góp phần giảm lãng phí thực phẩm.',
+                  ),
+                ],
+              ),
+              onLogoutTap: () async {
+                await ref.read(authStateProvider.notifier).signOut();
+                if (context.mounted) context.go(RoutePaths.login);
+              },
+              displayName: user?.displayName,
+              email: user?.email,
+              phoneNumber: user?.phoneNumber,
+              avatarUrl: user?.avatarUrl,
             ),
           ),
 
@@ -514,11 +541,11 @@ class _RouteInfoChip extends ConsumerWidget {
           const SizedBox(width: 8),
           Expanded(
             child: routeAsync.when(
-              loading: () => const Text(
+              loading: () => const AppText(
                 'Đang tính tuyến đường...',
                 style: TextStyle(fontSize: 12),
               ),
-              error: (error, _) => Text(
+              error: (error, _) => AppText(
                 error.toString(),
                 style: const TextStyle(
                   fontSize: 11,
@@ -531,7 +558,7 @@ class _RouteInfoChip extends ConsumerWidget {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   onFit(route.points);
                 });
-                return Text(
+                return AppText(
                   '${route.distanceLabel} · ${route.durationLabel}',
                   style: const TextStyle(
                     fontSize: 13,
@@ -583,7 +610,7 @@ class _GpsWarningBanner extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
+            child: AppText(
               message,
               style: const TextStyle(
                 fontSize: 11,

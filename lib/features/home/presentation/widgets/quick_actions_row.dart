@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// Model for a single quick-action button on the Home dashboard.
@@ -77,7 +78,7 @@ class _QuickActionCircle extends StatelessWidget {
                       color: AppColors.secondaryContainer,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(
+                    child: AppText(
                       action.badge!,
                       style: const TextStyle(
                         fontSize: 9,
@@ -90,7 +91,7 @@ class _QuickActionCircle extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
+          AppText(
             action.label,
             style: const TextStyle(
               fontSize: 11,

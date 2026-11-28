@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 
 /// Data for one marker/pin on the food map.
@@ -69,7 +70,7 @@ class MapPinWidget extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                 ],
-                Text(
+                AppText(
                   data.label,
                   style: const TextStyle(
                     fontSize: 10,
@@ -262,7 +263,7 @@ class ClusterPinWidget extends StatelessWidget {
         ],
       ),
       alignment: Alignment.center,
-      child: Text(
+      child: AppText(
         count,
         style: TextStyle(
           color: color,

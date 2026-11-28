@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
@@ -126,7 +127,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: AppText(msg),
         backgroundColor: isError ? AppColors.error : AppColors.primary,
       ),
     );
@@ -198,7 +199,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       listing.title,
                       style: const TextStyle(
                         fontSize: 17,
@@ -209,7 +210,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    AppText(
                       listing.ownerName,
                       style: const TextStyle(
                         fontSize: 13,
@@ -247,7 +248,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
           // ── Mô tả ──────────────────────────────────────────────────────────
           if (listing.description.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(
+            AppText(
               listing.description,
               style: const TextStyle(
                 fontSize: 13,
@@ -292,7 +293,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
                 color: AppColors.textSecondaryLight,
               ),
               const SizedBox(width: 6),
-              Text(
+              AppText(
                 'Hiển thị đến: ${DateTimeUtils.formatDateTime(listing.expiresAt)}',
                 style: const TextStyle(
                   fontSize: 12,
@@ -314,7 +315,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
                 color: AppColors.statusExpired.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Text(
+              child: const AppText(
                 'Đơn này đã hết hạn hoặc đã được nhận.',
                 style: TextStyle(color: AppColors.statusExpired),
               ),
@@ -344,7 +345,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
                         ),
                       )
                     : const Icon(Icons.check_circle_outline, size: 18),
-                label: Text(
+                label: AppText(
                   _isClaiming ? 'Đang xử lý...' : 'Nhận đơn',
                   style: const TextStyle(
                     fontSize: 15,
@@ -371,7 +372,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
                         ),
                       ),
                       icon: const Icon(Icons.directions_rounded, size: 16),
-                      label: const Text(
+                      label: const AppText(
                         'Xem đường đi',
                         style: TextStyle(fontSize: 13),
                       ),
@@ -391,7 +392,7 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
                       ),
                     ),
                     icon: const Icon(Icons.open_in_new, size: 14),
-                    label: const Text(
+                    label: const AppText(
                       'App bản đồ',
                       style: TextStyle(fontSize: 12),
                     ),
@@ -456,7 +457,7 @@ class _InfoChip extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             label,
             style: TextStyle(
               fontSize: 11,

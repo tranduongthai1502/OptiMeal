@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
@@ -293,7 +294,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        const AppText(
                           'Chọn điểm bàn giao trên Bản đồ',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
@@ -301,7 +302,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                             color: AppColors.onSurface,
                           ),
                         ),
-                        Text(
+                        AppText(
                           'Chạm để chọn điểm (tối đa cách bạn ${widget.maxRadiusKm.toInt()} km)',
                           style: const TextStyle(
                             fontSize: 12,
@@ -331,7 +332,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                         size: 16, color: AppColors.warning),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
+                      child: AppText(
                         _gpsWarning!,
                         style: const TextStyle(
                           fontSize: 11,
@@ -521,7 +522,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Text(
+                          AppText(
                             'Vòng tròn xanh: Vùng ${widget.maxRadiusKm.toInt()}km cho phép',
                             style: const TextStyle(
                               fontSize: 11,
@@ -582,7 +583,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
+                          child: AppText(
                             !_hasRealGps
                                 ? 'Chọn điểm bất kỳ trên bản đồ (Chưa có tín hiệu GPS thực tế)'
                                 : _isWithinRange
@@ -615,7 +616,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                           SizedBox(width: 8),
-                          Text(
+                          AppText(
                             'Đang định vị địa chỉ thực tế...',
                             style: TextStyle(
                               fontSize: 12,
@@ -638,7 +639,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
+                            child: AppText(
                               _addressText!,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -667,7 +668,7 @@ class _LocationPickerDialogState extends State<LocationPickerDialog> {
                       ),
                     ),
                     icon: const Icon(Icons.check_rounded),
-                    label: const Text(
+                    label: const AppText(
                       'Xác nhận điểm bàn giao này',
                       style:
                           TextStyle(fontWeight: FontWeight.bold, fontSize: 14),

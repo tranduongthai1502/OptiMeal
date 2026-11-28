@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
+
 import '../../../../core/theme/app_colors.dart';
+import 'account_menu_button.dart';
 
 /// Sticky top app-bar for the Home dashboard.
 /// Shows the brand logo, location selector, notification badge, and avatar.
@@ -9,6 +12,13 @@ class HomeDashboardAppBar extends StatelessWidget {
   final VoidCallback? onLocationTap;
   final VoidCallback? onNotificationTap;
   final VoidCallback onProfileTap;
+  final VoidCallback onSettingsTap;
+  final VoidCallback onHelpTap;
+  final VoidCallback onLogoutTap;
+  final String? displayName;
+  final String? email;
+  final String? phoneNumber;
+  final String? avatarUrl;
 
   const HomeDashboardAppBar({
     super.key,
@@ -17,10 +27,18 @@ class HomeDashboardAppBar extends StatelessWidget {
     this.onLocationTap,
     this.onNotificationTap,
     required this.onProfileTap,
+    required this.onSettingsTap,
+    required this.onHelpTap,
+    required this.onLogoutTap,
+    this.displayName,
+    this.email,
+    this.phoneNumber,
+    this.avatarUrl,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     return Container(
       color: AppColors.bgSurface.withValues(alpha: 0.95),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -35,7 +53,7 @@ class HomeDashboardAppBar extends StatelessWidget {
               children: [
                 Icon(Icons.eco, color: AppColors.primary, size: 28),
                 SizedBox(width: 4),
-                Text(
+                AppText(
                   'OptiMeal',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
@@ -69,16 +87,21 @@ class HomeDashboardAppBar extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
-                            'Vị trí / Tài khoản',
+                          AppText(
+                            isEnglish
+                                ? 'Location / Account'
+                                : 'Vị trí / Tài khoản',
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w500,
                               color: AppColors.onSurfaceVariant,
                             ),
                           ),
-                          Text(
-                            locationLabel ?? 'Chưa xác định vị trí',
+                          AppText(
+                            locationLabel ??
+                                (isEnglish
+                                    ? 'Location unavailable'
+                                    : 'Chưa xác định vị trí'),
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 13,
@@ -124,7 +147,7 @@ class HomeDashboardAppBar extends StatelessWidget {
                             color: AppColors.notificationBadge,
                             shape: BoxShape.circle,
                           ),
-                          child: Text(
+                          child: AppText(
                             '$notificationCount',
                             style: const TextStyle(
                               color: Colors.white,
@@ -136,18 +159,15 @@ class HomeDashboardAppBar extends StatelessWidget {
                       ),
                   ],
                 ),
-              InkWell(
-                onTap: onProfileTap,
-                borderRadius: BorderRadius.circular(20),
-                child: const CircleAvatar(
-                  radius: 17,
-                  backgroundColor: AppColors.surfaceHigh,
-                  child: Icon(
-                    Icons.person,
-                    size: 20,
-                    color: AppColors.primary,
-                  ),
-                ),
+              AccountMenuButton(
+                displayName: displayName,
+                email: email,
+                phoneNumber: phoneNumber,
+                avatarUrl: avatarUrl,
+                onProfile: onProfileTap,
+                onSettings: onSettingsTap,
+                onHelp: onHelpTap,
+                onLogout: onLogoutTap,
               ),
             ],
           ),

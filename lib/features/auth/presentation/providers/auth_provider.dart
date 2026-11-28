@@ -11,6 +11,7 @@ import '../../domain/repositories/auth_repository.dart';
 import '../../domain/usecases/send_otp_usecase.dart';
 import '../../domain/usecases/update_user_role_usecase.dart';
 import '../../domain/usecases/verify_otp_usecase.dart';
+import '../../domain/usecases/phone_number_formatter.dart';
 
 // Repositories & DataSources Providers
 final authRemoteDataSourceProvider = Provider<AuthRemoteDataSource>((ref) {
@@ -107,7 +108,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
           final result = await _authRepository.getCurrentUser();
           result.fold(
             (failure) => state = const AuthState(isLoading: false),
-            (user) => state = AuthState(isLoading: false, user: user),
+            (user) {
+              final previousUser = state.user;
+              final keepNewUserState = previousUser?.id == user?.id &&
+                  previousUser?.isNewUser == true;
+              state = AuthState(
+                isLoading: false,
+                user: keepNewUserState ? previousUser : user,
+              );
+            },
           );
         }
       });
@@ -142,6 +151,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  Future<bool> signInWithGoogle() async {
+    state = state.copyWith(isLoading: true, errorMessage: null);
+    final result = await _authRepository.signInWithGoogle();
+    return result.fold(
+      (failure) {
+        state = state.copyWith(isLoading: false, errorMessage: failure.message);
+        return false;
+      },
+      (user) {
+        state = state.copyWith(isLoading: false, user: user);
+        return true;
+      },
+    );
+  }
+
   Future<bool> verifyOtp(String smsCode) async {
     if (state.verificationId == null) {
       state = state.copyWith(
@@ -166,13 +190,27 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
-  Future<bool> selectRole(UserRole role, {String? displayName}) async {
+  Future<bool> selectRole({
+    required UserRole role,
+    required String displayName,
+    required String phoneNumber,
+  }) async {
     if (state.user == null) return false;
+    final normalizedPhone = normalizeVietnamesePhoneNumber(phoneNumber);
+    if (normalizedPhone == null) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage:
+            'Số điện thoại Việt Nam không hợp lệ. Hãy nhập đủ 10 chữ số.',
+      );
+      return false;
+    }
     state = state.copyWith(isLoading: true, errorMessage: null);
     final result = await _updateUserRoleUseCase(
       userId: state.user!.id,
       role: role,
-      displayName: displayName,
+      displayName: displayName.trim(),
+      phoneNumber: normalizedPhone,
     );
     return result.fold(
       (failure) {
