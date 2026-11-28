@@ -4,7 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/routing/route_paths.dart';
+import '../../../../core/widgets/app_widgets.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../home/presentation/widgets/home_dashboard_app_bar.dart';
+import '../../../map_search/presentation/providers/location_provider.dart';
 import '../../data/services/gemini_recipe_service.dart';
 import '../../data/services/recipe_history_service.dart';
 import '../../data/services/received_food_service.dart';
@@ -269,6 +274,23 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+    final user = ref.watch(authStateProvider).user;
+    final locationState = ref.watch(locationProvider);
+    final accountLabel = user != null
+        ? (user.displayName != null && user.displayName!.isNotEmpty
+            ? user.displayName
+            : (user.phoneNumber.isNotEmpty
+                ? user.phoneNumber
+                : (isEnglish ? 'Signed in' : 'Đã đăng nhập')))
+        : (isEnglish ? 'Not signed in' : 'Chưa đăng nhập');
+    final locationLabel = locationState.hasPosition
+        ? accountLabel
+        : (isEnglish
+            ? 'Enable location to find food near you'
+            : 'Bật định vị để tìm món gần bạn');
+
     // Tailwind Design Tokens
     const bgSurface = Color(0xFFFAF8FF);
     const surfaceLowest = Color(0xFFFFFFFF);
@@ -282,13 +304,17 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
     return Scaffold(
       backgroundColor: bgSurface,
       resizeToAvoidBottomInset: false,
+      bottomNavigationBar: AppBottomNavBar(
+        items: _buildNavItems(),
+        centerIndex: 2,
+      ),
       body: Stack(
         children: [
           // Scrollable Page Content
           SingleChildScrollView(
-            padding: const EdgeInsets.only(
+            padding: EdgeInsets.only(
               top: 72,
-              bottom: 90,
+              bottom: 70 + bottomInset + 16,
               left: 16,
               right: 16,
             ),
@@ -714,20 +740,40 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
             ),
           ),
 
-          // Fixed app header
+          // Shared app bar used by Home and Food Map
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: _buildFixedHeader(context),
-          ),
-
-          // Fixed Bottom Navigation Bar
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: _buildBottomNavigationBar(context),
+            child: SafeArea(
+              bottom: false,
+              child: HomeDashboardAppBar(
+                locationLabel: locationLabel,
+                onLocationTap: () => context.go(RoutePaths.mapSearch),
+                onProfileTap: () => context.push(RoutePaths.profile),
+                onSettingsTap: () => context.push(RoutePaths.settings),
+                onHelpTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: AppConstants.appName,
+                  applicationVersion: '1.0.0',
+                  children: [
+                    AppText(
+                      isEnglish
+                          ? 'OptiMeal connects the community to share and receive food that is still safe to eat, helping reduce food waste.'
+                          : 'OptiMeal kết nối cộng đồng để chia sẻ và nhận thực phẩm còn sử dụng được, góp phần giảm lãng phí thực phẩm.',
+                    ),
+                  ],
+                ),
+                onLogoutTap: () async {
+                  await ref.read(authStateProvider.notifier).signOut();
+                  if (context.mounted) context.go(RoutePaths.login);
+                },
+                displayName: user?.displayName,
+                email: user?.email,
+                phoneNumber: user?.phoneNumber,
+                avatarUrl: user?.avatarUrl,
+              ),
+            ),
           ),
         ],
       ),
@@ -828,174 +874,33 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
     );
   }
 
-  Widget _buildFixedHeader(BuildContext context) {
-    const bgSurface = Color(0xFFFAF8FF);
-    const primary = Color(0xFF006B2C);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: bgSurface.withValues(alpha: 0.95),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            children: [
-              Image.asset(
-                'assets/images/logo.png',
-                height: 38,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.eco_rounded,
-                  color: primary,
-                  size: 28,
-                ),
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: localizeAppText(context, 'Hồ sơ'),
-                icon: const Icon(Icons.person_outline_rounded),
-                onPressed: () => context.push(RoutePaths.profile),
-              ),
-            ],
-          ),
+  List<AppBottomNavItem> _buildNavItems() => [
+        AppBottomNavItem(
+          icon: Icons.eco_rounded,
+          label: 'Home',
+          onTap: () => context.go(RoutePaths.home),
         ),
-      ),
-    );
-  }
-
-  Widget _buildBottomNavigationBar(BuildContext context) {
-    const bgSurface = Color(0xFFFAF8FF);
-    const primary = Color(0xFF006B2C);
-    const primaryContainer = Color(0xFF00873A);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: bgSurface.withValues(alpha: 0.95),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildNavItem(
-                    icon: Icons.eco_rounded,
-                    label: 'Trang chủ',
-                    isActive: false,
-                    onTap: () => context.go(RoutePaths.home),
-                  ),
-                  _buildNavItem(
-                    icon: Icons.near_me_rounded,
-                    label: 'Bản đồ',
-                    isActive: false,
-                    onTap: () => context.go(RoutePaths.mapSearch),
-                  ),
-                  // Center Add Listing FAB
-                  Transform.translate(
-                    offset: const Offset(0, -10),
-                    child: GestureDetector(
-                      onTap: () => context.push(RoutePaths.createListing),
-                      child: Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: primary,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: primaryContainer.withValues(alpha: 0.4),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.add,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _buildNavItem(
-                    icon: Icons.auto_awesome_rounded,
-                    label: 'Gợi ý món',
-                    isActive: true,
-                    onTap: () {},
-                  ),
-                  _buildNavItem(
-                    icon: Icons.person_outline_rounded,
-                    label: 'Hồ sơ',
-                    isActive: false,
-                    onTap: () => context.push(RoutePaths.profile),
-                  ),
-                ],
-              ),
-            ),
-            // Home indicator pill
-            Container(
-              width: 120,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 6),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
+        AppBottomNavItem(
+          icon: Icons.near_me_rounded,
+          label: 'Food Map',
+          onTap: () => context.go(RoutePaths.mapSearch),
         ),
-      ),
-    );
-  }
-
-  Widget _buildNavItem({
-    required IconData icon,
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    const primary = Color(0xFF006B2C);
-    const onSurfaceVariant = Color(0xFF3E4A3D);
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 22, color: isActive ? primary : onSurfaceVariant),
-            const SizedBox(height: 2),
-            AppText(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                color: isActive ? primary : onSurfaceVariant,
-              ),
-            ),
-          ],
+        AppBottomNavItem(
+          icon: Icons.add,
+          label: '',
+          isCenter: true,
+          onTap: () => context.push(RoutePaths.createListing),
         ),
-      ),
-    );
-  }
+        AppBottomNavItem(
+          icon: Icons.auto_awesome_rounded,
+          label: 'AI Copilot',
+          isActive: true,
+          onTap: () {},
+        ),
+        AppBottomNavItem(
+          icon: Icons.person_outline_rounded,
+          label: 'Profile',
+          onTap: () => context.push(RoutePaths.profile),
+        ),
+      ];
 }
