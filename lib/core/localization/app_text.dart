@@ -358,6 +358,9 @@ const Map<String, String> _englishCopy = {
   'Gợi ý công thức với AI': 'AI recipe suggestions',
   'Tạo công thức từ món bạn đã nhận hoặc nguyên liệu tự nhập.':
       'Create recipes from food you received or ingredients you enter.',
+  'Công thức đã tạo': 'Saved recipes',
+  'Đã tạo công thức nhưng chưa lưu được trên thiết bị.':
+      'The recipes were generated but could not be saved on this device.',
   'Món đã nhận & nguyên liệu': 'Received food & ingredients',
   'Món đã nhận hoàn tất được đồng bộ': 'Completed received food is synced',
   'Chưa có món nhận hoàn tất. Bạn có thể tự thêm nguyên liệu.':

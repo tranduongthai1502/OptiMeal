@@ -35,30 +35,40 @@ flutter build ipa --dart-define=ORS_API_KEY=your_api_key_here
 
 ---
 
-## Biến môi trường (dart-define)
+## Backend gợi ý công thức AI
 
 | Biến | Mô tả | Bắt buộc? |
 |---|---|---|
 | `ORS_API_KEY` | API key OpenRouteService | Có (để dùng chỉ đường) |
-| API key Gemini | Cấu hình trực tiếp trong `gemini_recipe_service.dart` | Có (để tạo gợi ý công thức) |
 
-### Chạy tính năng gợi ý công thức bằng Gemini
+Gemini được gọi từ backend trong thư mục `backend/`; API key chỉ nằm ở backend,
+không được gửi xuống app Flutter.
 
 1. Tạo API key tại [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. Tạo file `.env` cạnh `pubspec.yaml` (có thể sao chép `.env.example`) và đặt key vào dòng `GEMINI_API_KEY`.
-3. Chạy app bình thường:
+2. Sao chép `backend/.env.example` thành `backend/.env`, tạo Firebase service account
+   và lưu thành `backend/service-account.json` theo hướng dẫn trong
+   [backend/README.md](backend/README.md). Điền Gemini API key vào `backend/.env`.
+3. Mở terminal tại `backend/`, cài dependencies và chạy backend:
 
 ```bash
-flutter run
+npm install
+npm start
 ```
 
-`.env` đã được thêm vào `.gitignore`; đừng commit key thật lên Git. App đọc key từ file này khi khởi động.
-Khi Gemini trả lỗi hết quota (`429` / `RESOURCE_EXHAUSTED`), app sẽ dừng các lần gọi tiếp
-trong phiên hiện tại và yêu cầu người dùng thử lại sau khi quota được cấp lại.
+4. Tạo file `.env` ở thư mục gốc từ `.env.example`, đặt
+   `RECIPE_API_BASE_URL=http://localhost:3000`, rồi chạy Flutter.
+
+Backend yêu cầu Firebase đăng nhập, giới hạn 5 yêu cầu/phút trên mỗi người dùng
+và giữ API key Gemini ở phía máy chủ. Khi Gemini hết quota, app tạm dừng gọi AI
+trong phiên hiện tại. Khi triển khai cho người khác dùng, cần deploy backend và
+đổi `RECIPE_API_BASE_URL` sang URL HTTPS của backend.
 
 ---
 
 ## Firestore — Cấu hình thủ công cần làm
+
+Lịch sử công thức AI được lưu cục bộ trên thiết bị và tự xóa sau 24 giờ, không
+cần thay đổi hay deploy Firestore rules cho phần này.
 
 ### Composite Index
 

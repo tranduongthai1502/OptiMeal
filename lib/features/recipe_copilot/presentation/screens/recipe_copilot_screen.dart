@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/routing/route_paths.dart';
 import '../../data/services/gemini_recipe_service.dart';
+import '../../data/services/recipe_history_service.dart';
 import '../../data/services/received_food_service.dart';
 
 class RecipeCopilotScreen extends ConsumerStatefulWidget {
@@ -21,15 +23,31 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
   bool _isGeneratedSuccess = false;
   bool _quotaExhausted = false;
   bool _isLoadingReceivedFoods = true;
+  bool _isLoadingRecipeHistory = true;
   final GeminiRecipeService _geminiRecipeService = GeminiRecipeService();
+  final RecipeHistoryService _recipeHistoryService = RecipeHistoryService();
   final ReceivedFoodService _receivedFoodService = ReceivedFoodService();
 
   final List<Map<String, dynamic>> _ingredients = [];
+  List<RecipeHistoryEntry> _recipeHistory = [];
 
   @override
   void initState() {
     super.initState();
     _loadReceivedFoods();
+    _loadRecipeHistory();
+  }
+
+  Future<void> _loadRecipeHistory() async {
+    try {
+      final history = await _recipeHistoryService.loadHistory();
+      if (!mounted) return;
+      setState(() => _recipeHistory = history);
+    } catch (_) {
+      // Recipe generation remains available if history cannot be loaded.
+    } finally {
+      if (mounted) setState(() => _isLoadingRecipeHistory = false);
+    }
   }
 
   Future<void> _loadReceivedFoods() async {
@@ -90,9 +108,37 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
         languageCode: Localizations.localeOf(context).languageCode,
       );
       if (!mounted) return;
-      setState(() => _isGeneratedSuccess = true);
+      var savedSuccessfully = false;
+      try {
+        final historyEntry = await _recipeHistoryService.saveGeneration(
+          recipes: recipes,
+          ingredients: ingredients,
+          servings: _selectedBatchSize,
+        );
+        if (!mounted) return;
+        setState(() {
+          _recipeHistory = [historyEntry, ..._recipeHistory];
+          if (_recipeHistory.length > 20) _recipeHistory.removeLast();
+          _isGeneratedSuccess = true;
+        });
+        savedSuccessfully = true;
+      } catch (_) {
+        if (mounted) setState(() => _isGeneratedSuccess = true);
+      }
       await _showGeneratedRecipes(recipes);
-      if (mounted) setState(() => _isGeneratedSuccess = false);
+      if (mounted) {
+        setState(() => _isGeneratedSuccess = false);
+        if (!savedSuccessfully) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: AppText(
+                'Đã tạo công thức nhưng chưa lưu được trên thiết bị.',
+              ),
+              duration: const Duration(seconds: 5),
+            ),
+          );
+        }
+      }
     } on GeminiRecipeException catch (error) {
       if (!mounted) return;
       if (error.quotaExhausted) setState(() => _quotaExhausted = true);
@@ -235,6 +281,7 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
 
     return Scaffold(
       backgroundColor: bgSurface,
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           // Scrollable Page Content
@@ -269,6 +316,8 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
                 ),
 
                 const SizedBox(height: 16),
+
+                _buildRecipeHistorySection(context),
 
                 // User ingredients and completed received meals
                 Container(
@@ -680,6 +729,100 @@ class _RecipeCopilotScreenState extends ConsumerState<RecipeCopilotScreen> {
             right: 0,
             child: _buildBottomNavigationBar(context),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecipeHistorySection(BuildContext context) {
+    if (!_isLoadingRecipeHistory && _recipeHistory.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    const primary = Color(0xFF006B2C);
+    const onSurface = Color(0xFF131B2E);
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.history_rounded, color: primary, size: 20),
+              const SizedBox(width: 8),
+              AppText(
+                'Công thức đã tạo',
+                style: const TextStyle(
+                  color: onSurface,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          if (_isLoadingRecipeHistory)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 8),
+            ..._recipeHistory.map((entry) {
+              final dateLabel =
+                  DateFormat('dd/MM/yyyy HH:mm').format(entry.createdAt);
+              final detailLabel = isEnglish
+                  ? '${entry.recipes.length} recipes · ${entry.servings} servings${dateLabel.isEmpty ? '' : ' · $dateLabel'}'
+                  : '${entry.recipes.length} món · ${entry.servings} người${dateLabel.isEmpty ? '' : ' · $dateLabel'}';
+              return ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const CircleAvatar(
+                  radius: 18,
+                  backgroundColor: Color(0xFFE8F5E9),
+                  child: Icon(Icons.restaurant_menu_rounded,
+                      color: primary, size: 18),
+                ),
+                title: AppText(
+                  entry.recipes.first.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: onSurface,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: AppText(
+                  detailLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _showGeneratedRecipes(entry.recipes),
+              );
+            }),
+          ],
         ],
       ),
     );
