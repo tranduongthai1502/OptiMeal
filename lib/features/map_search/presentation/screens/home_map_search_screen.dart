@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -8,6 +10,7 @@ import 'package:latlong2/latlong.dart' hide Path;
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../home/presentation/widgets/home_dashboard_app_bar.dart';
@@ -23,7 +26,7 @@ import '../widgets/map_pin_widgets.dart';
 const _kDefaultCenter = LatLng(16.0544, 108.2022);
 
 /// Màn hình bản đồ chính — hiển thị marker món ăn, vị trí người dùng,
-/// bán kính tìm kiếm, và tuyến đường ORS.
+/// bán kính tìm kiếm, và tuyến đường OSRM.
 class HomeMapSearchScreen extends ConsumerStatefulWidget {
   const HomeMapSearchScreen({super.key});
 
@@ -39,11 +42,14 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
 
   /// AnimationController cho UserLocationBeacon và marker đang sắp hết hạn.
   late final AnimationController _beaconController;
+  Timer? _expiryRefreshTimer;
 
   String _searchQuery = '';
 
   /// Đảm bảo chỉ auto-pan về vị trí người dùng một lần khi GPS lần đầu có kết quả.
   bool _hasCenteredOnUser = false;
+  bool _hasCenteredOnGps = false;
+  RouteParams? _lastFittedRoute;
 
   @override
   void initState() {
@@ -52,10 +58,17 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1600),
     )..repeat();
+    _expiryRefreshTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   @override
   void dispose() {
+    _expiryRefreshTimer?.cancel();
     _mapController.dispose();
     _searchController.dispose();
     _beaconController.dispose();
@@ -80,7 +93,8 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
   }
 
   void _clearRoute() {
-    ref.read(routeTargetProvider.notifier).state = null;
+    _lastFittedRoute = null;
+    ref.read(activeRouteProvider.notifier).state = null;
   }
 
   void _openListingSheet(FoodListing listing) {
@@ -100,7 +114,7 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
     final user = ref.watch(authStateProvider).user;
     final locationState = ref.watch(locationProvider);
     final listingsAsync = ref.watch(nearbyListingsStreamProvider);
-    final routeTarget = ref.watch(routeTargetProvider);
+    final routeParams = ref.watch(activeRouteProvider);
 
     final userText = user != null
         ? (user.displayName != null && user.displayName!.isNotEmpty
@@ -110,13 +124,21 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
                 : (isEnglish ? 'Signed in' : 'Đã đăng nhập')))
         : (isEnglish ? 'Not signed in' : 'Chưa đăng nhập');
     final locationLabel = locationState.hasPosition
-        ? (isEnglish ? '$userText (GPS on)' : '$userText (Đã bật GPS)')
+        ? (locationState.isPrecise
+            ? (isEnglish ? '$userText (GPS on)' : '$userText (Đã bật GPS)')
+            : (isEnglish
+                ? '$userText (approximate location)'
+                : '$userText (Vị trí ước lượng)'))
         : userText;
 
     // Auto-pan lần đầu khi GPS có kết quả
-    if (!_hasCenteredOnUser && locationState.hasPosition) {
+    if (locationState.hasPosition &&
+        (!_hasCenteredOnUser ||
+            (locationState.isPrecise && !_hasCenteredOnGps))) {
       _hasCenteredOnUser = true;
+      if (locationState.isPrecise) _hasCenteredOnGps = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         _moveToUser(LatLng(
           locationState.position!.latitude,
           locationState.position!.longitude,
@@ -132,7 +154,9 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
         : null;
 
     // Lọc theo từ khoá tìm kiếm
-    final allListings = listingsAsync.valueOrNull ?? const <FoodListing>[];
+    final allListings = (listingsAsync.valueOrNull ?? const <FoodListing>[])
+        .where((listing) => listing.isStillValid)
+        .toList();
     final query = _searchQuery.trim().toLowerCase();
     final visibleListings = query.isEmpty
         ? allListings
@@ -143,12 +167,6 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
                   l.description.toLowerCase().contains(query),
             )
             .toList();
-
-    // Chuẩn bị params cho routing (chỉ khi có GPS + có target)
-    RouteParams? routeParams;
-    if (routeTarget != null && userLatLng != null) {
-      routeParams = RouteParams(from: userLatLng, to: routeTarget);
-    }
 
     return Scaffold(
       backgroundColor: AppColors.bgSurface,
@@ -200,7 +218,13 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
                         child: _RouteInfoChip(
                           params: routeParams,
                           onClose: _clearRoute,
-                          onFit: _fitRouteBounds,
+                          onFit: (points) {
+                            if (!mounted || _lastFittedRoute == routeParams) {
+                              return;
+                            }
+                            _lastFittedRoute = routeParams;
+                            _fitRouteBounds(points);
+                          },
                         ),
                       ),
 
@@ -280,8 +304,8 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
                           ),
                           data: (_) => AppText(
                             visibleListings.isEmpty
-                                ? 'Không có mẻ thực phẩm trong bán kính 20 km.'
-                                : 'Có ${visibleListings.length} mẻ thực phẩm trong bán kính 20 km.',
+                                ? 'Không có mẻ thực phẩm trong bán kính ${ref.watch(searchFilterProvider).radiusKm.toStringAsFixed(0)} km.'
+                                : 'Có ${visibleListings.length} mẻ thực phẩm trong bán kính ${ref.watch(searchFilterProvider).radiusKm.toStringAsFixed(0)} km.',
                             style: const TextStyle(fontSize: 12),
                           ),
                         ),
@@ -422,7 +446,7 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
             ],
           ),
 
-        // ── Polyline tuyến đường ORS ─────────────────────────────────────────
+        // ── Polyline tuyến đường OSRM ────────────────────────────────────────
         if (routeParams != null) _RoutePolylineLayer(params: routeParams),
 
         // ── Marker món ăn ────────────────────────────────────────────────────
@@ -431,25 +455,48 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
             for (final listing in visibleListings)
               Marker(
                 point: LatLng(listing.latitude, listing.longitude),
-                width: 100,
-                height: 80,
-                child: MapPinWidget(
-                  data: MapPinData(
-                    id: listing.id,
-                    label: listing.title,
-                    icon: listing.category.isCharityMealPoint
-                        ? Icons.volunteer_activism_rounded
-                        : Icons.fastfood_rounded,
-                    pinColor: listing.category.isCharityMealPoint
-                        ? AppColors.primary
-                        : AppColors.secondary,
-                    ringColor: listing.category.isCharityMealPoint
-                        ? AppColors.primaryFixed
-                        : AppColors.secondaryFixed,
-                    isPulsing: listing.isExpiringSoon,
+                width: 72,
+                height: 72,
+                child: Tooltip(
+                  richMessage: _listingPreview(listing),
+                  waitDuration: const Duration(milliseconds: 250),
+                  showDuration: const Duration(seconds: 8),
+                  preferBelow: false,
+                  verticalOffset: 20,
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceLowest,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x29000000),
+                          blurRadius: 16,
+                          offset: Offset(0, 5)),
+                    ],
                   ),
-                  animation: listing.isExpiringSoon ? _beaconController : null,
-                  onTap: () => _openListingSheet(listing),
+                  textStyle: const TextStyle(
+                      color: AppColors.onSurface, fontSize: 12, height: 1.35),
+                  child: MapPinWidget(
+                    data: MapPinData(
+                      id: listing.id,
+                      label: listing.title,
+                      icon: listing.category.isCharityMealPoint
+                          ? Icons.volunteer_activism_rounded
+                          : Icons.fastfood_rounded,
+                      pinColor: listing.category.isCharityMealPoint
+                          ? AppColors.primary
+                          : AppColors.secondary,
+                      ringColor: listing.category.isCharityMealPoint
+                          ? AppColors.primaryFixed
+                          : AppColors.secondaryFixed,
+                      isPulsing: listing.isExpiringSoon,
+                    ),
+                    animation:
+                        listing.isExpiringSoon ? _beaconController : null,
+                    onTap: () => _openListingSheet(listing),
+                    showLabel: false,
+                  ),
                 ),
               ),
           ],
@@ -469,6 +516,51 @@ class _HomeMapSearchScreenState extends ConsumerState<HomeMapSearchScreen>
           ),
       ],
     );
+  }
+
+  InlineSpan _listingPreview(FoodListing listing) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+    final price = listing.condition.isFree
+        ? (isEnglish ? 'Free' : 'Miễn phí')
+        : '${listing.price?.toStringAsFixed(0) ?? '?'} đ';
+    final shortDescription = _previewSnippet(listing.description.trim(), 110);
+    return TextSpan(children: [
+      TextSpan(
+        text: listing.title,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+      ),
+      TextSpan(
+        text: '\n${listing.ownerName}',
+        style: const TextStyle(color: AppColors.onSurfaceVariant),
+      ),
+      TextSpan(text: '\n${listing.category.displayName}'),
+      TextSpan(
+        text: '\n$price · ${listing.quantity} ${listing.unit}',
+        style: const TextStyle(
+            color: AppColors.primary, fontWeight: FontWeight.w600),
+      ),
+      TextSpan(
+          text:
+              '\n${isEnglish ? 'Expires' : 'Hết hạn'}: ${DateTimeUtils.formatDateTime(listing.expiresAt)}'),
+      if (listing.addressText.trim().isNotEmpty)
+        TextSpan(
+            text:
+                '\n${isEnglish ? 'Location' : 'Địa điểm'}: ${_previewSnippet(listing.addressText.trim(), 90)}'),
+      if (shortDescription.isNotEmpty) TextSpan(text: '\n\n$shortDescription'),
+      TextSpan(
+        text: isEnglish
+            ? '\n\nClick the pin for details'
+            : '\n\nBấm ghim để xem chi tiết',
+        style: const TextStyle(
+            color: AppColors.primary, fontWeight: FontWeight.w600),
+      ),
+    ]);
+  }
+
+  String _previewSnippet(String value, int maxRunes) {
+    final runes = value.runes;
+    if (runes.length <= maxRunes) return value;
+    return '${String.fromCharCodes(runes.take(maxRunes))}…';
   }
 }
 

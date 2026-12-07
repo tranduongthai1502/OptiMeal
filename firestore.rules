@@ -23,6 +23,14 @@ service cloud.firestore {
       return isSignedIn() && getUserData().isRestricted == false;
     }
 
+    function reservationAfter(reservationId) {
+      return getAfter(/databases/$(database)/documents/reservations/$(reservationId)).data;
+    }
+
+    function listingAfter(listingId) {
+      return getAfter(/databases/$(database)/documents/food_listings/$(listingId)).data;
+    }
+
     // ── users ─────────────────────────────────────────────────
     match /users/{userId} {
       allow read: if isSignedIn();
@@ -50,8 +58,28 @@ service cloud.firestore {
         && (
           resource.data.ownerId == request.auth.uid
           || (request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['status'])
-              && request.resource.data.status == 'reserved')
+                .hasOnly(['status', 'receiverId', 'claimedAt', 'reservationId'])
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasAll(['status', 'receiverId', 'claimedAt', 'reservationId'])
+              && resource.data.status == 'available'
+              && resource.data.expiresAt > request.time.toMillis()
+              && resource.data.ownerId != request.auth.uid
+              && isNotRestricted()
+              && request.resource.data.status == 'reserved'
+              && request.resource.data.receiverId == request.auth.uid
+              && request.resource.data.claimedAt is int
+              && request.resource.data.reservationId is string
+              && reservationAfter(request.resource.data.reservationId).listingId == listingId
+              && reservationAfter(request.resource.data.reservationId).claimerId == request.auth.uid
+              && reservationAfter(request.resource.data.reservationId).ownerId == resource.data.ownerId
+              && reservationAfter(request.resource.data.reservationId).status == 'held')
+          || (resource.data.status == 'reserved'
+              && resource.data.receiverId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'receiverId', 'claimedAt', 'reservationId'])
+              && !request.resource.data.keys().hasAny(['receiverId', 'claimedAt', 'reservationId'])
+              && request.resource.data.status in ['available', 'expired']
+              && reservationAfter(resource.data.reservationId).status in ['cancelled', 'expired'])
         );
       allow delete: if false;
     }
@@ -62,12 +90,29 @@ service cloud.firestore {
         && (resource.data.claimerId == request.auth.uid
             || resource.data.ownerId == request.auth.uid);
       allow create: if isSignedIn() && isNotRestricted()
-        && request.resource.data.claimerId == request.auth.uid;
+        && request.resource.data.claimerId == request.auth.uid
+        && request.resource.data.status == 'held'
+        && request.resource.data.ownerId != request.auth.uid
+        && listingAfter(request.resource.data.listingId).reservationId == reservationId
+        && listingAfter(request.resource.data.listingId).receiverId == request.auth.uid
+        && listingAfter(request.resource.data.listingId).ownerId == request.resource.data.ownerId;
       allow update: if isSignedIn()
         && (resource.data.claimerId == request.auth.uid
             || resource.data.ownerId == request.auth.uid)
         && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'receiverConfirmed', 'donorConfirmed', 'completedAt']);
+            .hasOnly(['status', 'receiverConfirmed', 'donorConfirmed', 'completedAt'])
+        && resource.data.status == 'held'
+        && (
+          (request.resource.data.status == 'completed'
+            && resource.data.ownerId == request.auth.uid
+            && request.resource.data.donorConfirmed == true
+            && listingAfter(resource.data.listingId).status == 'completed')
+          || (request.resource.data.status == 'cancelled'
+            && listingAfter(resource.data.listingId).status in ['available', 'expired'])
+          || (request.resource.data.status == 'expired'
+            && request.time.toMillis() >= resource.data.expiresAt
+            && listingAfter(resource.data.listingId).status in ['available', 'expired'])
+        );
       allow delete: if false;
     }
 

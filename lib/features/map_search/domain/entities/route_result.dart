@@ -1,6 +1,6 @@
 import 'package:latlong2/latlong.dart' hide Path;
 
-/// Kết quả tuyến đường trả về từ OpenRouteService.
+/// Kết quả tuyến đường trả về từ OSRM.
 class RouteResult {
   /// Danh sách toạ độ để vẽ PolylineLayer.
   final List<LatLng> points;

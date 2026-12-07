@@ -11,6 +11,10 @@ import '../../../../core/utils/location_utils.dart';
 class LocationState {
   final Position? position;
 
+  /// True only when the device/browser supplied a current GPS position.
+  final bool isPrecise;
+  final bool permissionDenied;
+
   /// Thông báo lỗi thân thiện (null = đang tải hoặc đã có vị trí).
   final String? errorMessage;
 
@@ -18,6 +22,8 @@ class LocationState {
 
   const LocationState({
     this.position,
+    this.isPrecise = false,
+    this.permissionDenied = false,
     this.errorMessage,
     this.isLoading = false,
   });
@@ -34,7 +40,20 @@ class LocationNotifier extends StateNotifier<LocationState> {
   static const _savedLongitudeKey = 'last_location_longitude';
 
   LocationNotifier() : super(const LocationState(isLoading: true)) {
-    _init();
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      await _init();
+    } catch (error) {
+      if (kDebugMode) debugPrint('[LocationNotifier] init error: $error');
+      state = const LocationState(
+        errorMessage:
+            'Không lấy được vị trí. Hãy kiểm tra quyền định vị rồi thử lại.',
+        permissionDenied: kIsWeb,
+      );
+    }
   }
 
   Future<void> _init() async {
@@ -70,11 +89,13 @@ class LocationNotifier extends StateNotifier<LocationState> {
         state = LocationState(
           position: savedPosition,
           errorMessage: 'Chưa cấp quyền định vị. Đang dùng vị trí đã lưu.',
+          permissionDenied: true,
         );
         return;
       }
       state = const LocationState(
         errorMessage: 'Hãy cho phép truy cập vị trí để tìm món ăn gần bạn.',
+        permissionDenied: true,
       );
       return;
     }
@@ -99,39 +120,66 @@ class LocationNotifier extends StateNotifier<LocationState> {
             ipCoords.latitude,
             ipCoords.longitude,
           );
-          state = LocationState(position: pos);
+          state = LocationState(
+            position: pos,
+            errorMessage:
+                'Đang dùng vị trí ước lượng theo IP. Hãy thử định vị lại.',
+          );
           await _savePosition(pos);
           return;
         }
+        state = LocationState(
+          position: savedPosition,
+          errorMessage:
+              'GPS trả về vị trí không chính xác. Hãy thử định vị lại.',
+        );
+        return;
       }
 
-      state = LocationState(position: currentPos);
+      state = LocationState(position: currentPos, isPrecise: true);
       await _savePosition(currentPos);
     } catch (e) {
-      if (kDebugMode)
+      if (kDebugMode) {
         debugPrint('[LocationNotifier] getCurrentPosition initial error: $e');
+      }
       final ipCoords = await LocationUtils.getIpCoordinates();
       if (ipCoords != null) {
         final pos = _positionFromCoordinates(
           ipCoords.latitude,
           ipCoords.longitude,
         );
-        state = LocationState(position: pos);
+        state = LocationState(
+          position: pos,
+          errorMessage:
+              'Đang dùng vị trí ước lượng theo IP. Hãy thử định vị lại.',
+        );
         await _savePosition(pos);
         return;
       }
       try {
         final lastKnown = await Geolocator.getLastKnownPosition();
         if (lastKnown != null) {
-          state = LocationState(position: lastKnown);
+          state = LocationState(
+            position: lastKnown,
+            errorMessage: 'Đang dùng vị trí cũ. Hãy thử định vị lại.',
+          );
           await _savePosition(lastKnown);
         } else if (savedPosition != null) {
           state = LocationState(
             position: savedPosition,
             errorMessage: 'Không lấy được GPS. Đang dùng vị trí đã lưu.',
           );
+        } else {
+          state = const LocationState(
+            errorMessage: 'Không lấy được vị trí. Hãy thử định vị lại.',
+          );
         }
-      } catch (_) {}
+      } catch (_) {
+        state = LocationState(
+          position: savedPosition,
+          errorMessage: 'Không lấy được vị trí. Hãy thử định vị lại.',
+        );
+      }
     }
 
     // 5. Bắt đầu stream vị trí — accuracy: high, cập nhật mỗi 10m
@@ -147,7 +195,7 @@ class LocationNotifier extends StateNotifier<LocationState> {
             pos.longitude >= 119.0 &&
             pos.longitude <= 123.0;
         if (!isTaiwan) {
-          state = LocationState(position: pos);
+          state = LocationState(position: pos, isPrecise: true);
           unawaited(_savePosition(pos));
         }
       },
@@ -200,7 +248,7 @@ class LocationNotifier extends StateNotifier<LocationState> {
     await _positionSub?.cancel();
     _positionSub = null;
     state = const LocationState(isLoading: true);
-    await _init();
+    await _start();
   }
 
   @override

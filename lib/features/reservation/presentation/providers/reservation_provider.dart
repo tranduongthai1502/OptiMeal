@@ -155,11 +155,10 @@ class ReservationNotifier extends StateNotifier<ReservationState> {
     });
   }
 
-  Future<bool> confirmPickup(String qrCode) async {
-    if (state.activeReservation == null) return false;
+  Future<bool> confirmPickup(String reservationId, String qrCode) async {
     state = state.copyWith(isLoading: true);
     final result = await _confirmPickupUseCase(
-      reservationId: state.activeReservation!.id,
+      reservationId: reservationId,
       qrCodeData: qrCode,
     );
     return result.fold(
@@ -178,11 +177,21 @@ class ReservationNotifier extends StateNotifier<ReservationState> {
     );
   }
 
-  Future<void> cancelReservation() async {
-    if (state.activeReservation == null) return;
-    _countdownTimer?.cancel();
-    await _cancelUseCase(state.activeReservation!.id);
-    state = const ReservationState();
+  Future<bool> cancelReservation(String reservationId) async {
+    state = state.copyWith(isLoading: true);
+    final result = await _cancelUseCase(reservationId);
+    return result.fold((failure) {
+      state = state.copyWith(isLoading: false, errorMessage: failure.message);
+      return false;
+    }, (_) {
+      if (state.activeReservation?.id == reservationId) {
+        _countdownTimer?.cancel();
+        state = const ReservationState();
+      } else {
+        state = state.copyWith(isLoading: false);
+      }
+      return true;
+    });
   }
 
   @override

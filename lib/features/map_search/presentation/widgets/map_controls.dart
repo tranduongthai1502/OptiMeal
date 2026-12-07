@@ -99,7 +99,10 @@ class MapSearchBar extends StatelessWidget {
                 ),
                 if (controller.text.isNotEmpty)
                   GestureDetector(
-                    onTap: controller.clear,
+                    onTap: () {
+                      controller.clear();
+                      onChanged?.call('');
+                    },
                     child: Container(
                       width: 24,
                       height: 24,

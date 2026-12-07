@@ -347,9 +347,34 @@ class ListingDetailScreen extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: PrimaryButton(
-                    label: 'Giữ chỗ ngay (20 phút)',
-                    icon: Icons.bookmark_add_rounded,
+                    label: listing.reservationId != null &&
+                            (ref.watch(authStateProvider).user?.id ==
+                                    listing.ownerId ||
+                                ref.watch(authStateProvider).user?.id ==
+                                    listing.receiverId)
+                        ? (ref.watch(authStateProvider).user?.id ==
+                                listing.ownerId
+                            ? 'Xác nhận bàn giao'
+                            : 'Xem mã nhận hàng')
+                        : listing.status == ListingStatus.available
+                            ? 'Giữ chỗ ngay (20 phút)'
+                            : 'Đơn không còn nhận được',
+                    icon: listing.reservationId != null
+                        ? Icons.qr_code_rounded
+                        : Icons.bookmark_add_rounded,
                     onPressed: () async {
+                      final existingId = listing.reservationId;
+                      if (existingId != null &&
+                          (ref.read(authStateProvider).user?.id ==
+                                  listing.ownerId ||
+                              ref.read(authStateProvider).user?.id ==
+                                  listing.receiverId)) {
+                        await context
+                            .push(RoutePaths.reservationDetailPath(existingId));
+                        ref.invalidate(listingDetailProvider(listing.id));
+                        return;
+                      }
+                      if (listing.status != ListingStatus.available) return;
                       final user = ref.read(authStateProvider).user;
                       if (user == null) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -386,7 +411,16 @@ class ListingDetailScreen extends ConsumerWidget {
                           await context.push(
                             RoutePaths.reservationDetailPath(reservation.id),
                           );
+                          ref.invalidate(listingDetailProvider(listing.id));
                         }
+                      } else if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: AppText(ref
+                                  .read(reservationNotifierProvider)
+                                  .errorMessage ??
+                              'Không giữ chỗ được.'),
+                          backgroundColor: AppColors.error,
+                        ));
                       }
                     },
                   ),

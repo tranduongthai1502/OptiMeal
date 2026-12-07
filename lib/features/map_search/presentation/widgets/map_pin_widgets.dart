@@ -27,12 +27,14 @@ class MapPinWidget extends StatelessWidget {
   final MapPinData data;
   final Animation<double>? animation;
   final VoidCallback? onTap;
+  final bool showLabel;
 
   const MapPinWidget({
     super.key,
     required this.data,
     this.animation,
     this.onTap,
+    this.showLabel = true,
   });
 
   @override
@@ -42,46 +44,47 @@ class MapPinWidget extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Label pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 4,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (data.isPulsing) ...[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: data.pinColor,
-                      shape: BoxShape.circle,
+          // Label pill (the food map uses a hover preview instead).
+          if (showLabel)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.12),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (data.isPulsing) ...[
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: data.pinColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  AppText(
+                    data.label,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onSurface,
                     ),
                   ),
-                  const SizedBox(width: 4),
                 ],
-                AppText(
-                  data.label,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
+          if (showLabel) const SizedBox(height: 2),
 
           // Pin body (with optional pulse ring)
           if (data.isPulsing && animation != null)

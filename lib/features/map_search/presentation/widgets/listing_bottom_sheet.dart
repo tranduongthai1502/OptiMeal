@@ -1,15 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/routing/route_paths.dart';
 import '../../../../core/utils/location_utils.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../listings/domain/entities/food_listing.dart';
-import '../../../listings/presentation/providers/listings_provider.dart';
+import '../../../reservation/presentation/providers/reservation_provider.dart';
 import '../providers/location_provider.dart';
 import '../providers/routing_provider.dart';
 
@@ -18,7 +22,7 @@ import '../providers/routing_provider.dart';
 /// Chức năng:
 /// - Hiển thị ảnh, tên, mô tả, khoảng cách ước tính, thời hạn, danh mục.
 /// - Nút "Nhận đơn" — Firestore transaction, an toàn khi nhiều người cùng nhận.
-/// - Nút "Xem đường đi" — đặt routeTargetProvider → map vẽ polyline ORS.
+/// - Nút "Xem đường đi" — đặt activeRouteProvider → map vẽ polyline OSRM.
 /// - Nút "Mở app bản đồ" — url_launcher với link Google Maps (không tốn phí API).
 class ListingBottomSheet extends ConsumerStatefulWidget {
   final FoodListing listing;
@@ -64,45 +68,52 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
       _showSnack('Vui lòng đăng nhập để nhận đơn.', isError: true);
       return;
     }
+    if (user.id == widget.listing.ownerId) {
+      _showSnack('Bạn không thể nhận đơn do chính mình đăng.', isError: true);
+      return;
+    }
 
     setState(() => _isClaiming = true);
 
-    final claimFn = ref.read(claimListingProvider);
-    final result = await claimFn(widget.listing.id, user.id);
+    final success =
+        await ref.read(reservationNotifierProvider.notifier).holdReservation(
+              listingId: widget.listing.id,
+              ownerId: widget.listing.ownerId,
+              claimerId: user.id,
+            );
 
     if (!mounted) return;
     setState(() => _isClaiming = false);
 
-    result.fold(
-      (failure) => _showSnack(failure.message, isError: true),
-      (success) {
-        if (success) {
-          _showSnack('Nhận đơn thành công! Hãy đến lấy trước hạn.');
-          Navigator.of(context).pop();
-        } else {
-          _showSnack(
-            'Đơn này vừa được người khác nhận mất rồi. Tìm đơn khác nhé!',
-            isError: true,
-          );
-          Navigator.of(context).pop();
-        }
-      },
-    );
-  }
-
-  void _handleShowRoute() {
-    final pos = ref.read(locationProvider).position;
-    if (pos == null) {
+    if (!success) {
       _showSnack(
-        'Chưa lấy được vị trí GPS. Bật GPS rồi thử lại.',
+        ref.read(reservationNotifierProvider).errorMessage ??
+            'Không giữ chỗ được.',
         isError: true,
       );
       return;
     }
-    // Đặt target → map_screen sẽ watch và vẽ polyline
-    ref.read(routeTargetProvider.notifier).state = LatLng(
-      widget.listing.latitude,
-      widget.listing.longitude,
+    final reservation = ref.read(reservationNotifierProvider).activeReservation;
+    if (reservation == null) return;
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    unawaited(router.push(RoutePaths.reservationDetailPath(reservation.id)));
+  }
+
+  void _handleShowRoute() {
+    final location = ref.read(locationProvider);
+    final pos = location.position;
+    if (pos == null || !location.isPrecise) {
+      _showSnack(
+        'Cần vị trí GPS chính xác để tính đường đi. Hãy thử định vị lại.',
+        isError: true,
+      );
+      return;
+    }
+    // Chốt điểm xuất phát lúc bấm, tránh gọi lại demo server theo từng GPS update.
+    ref.read(activeRouteProvider.notifier).state = RouteParams(
+      from: LatLng(pos.latitude, pos.longitude),
+      to: LatLng(widget.listing.latitude, widget.listing.longitude),
     );
     Navigator.of(context).pop();
   }
@@ -139,6 +150,10 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
   Widget build(BuildContext context) {
     final listing = widget.listing;
     final isExpired = !listing.isStillValid;
+    final currentUserId = ref.watch(authStateProvider).user?.id;
+    final canOpenReservation = listing.reservationId != null &&
+        (currentUserId == listing.ownerId ||
+            currentUserId == listing.receiverId);
     final distLabel = _distanceLabel();
     final timeLabel = _timeLeftLabel();
 
@@ -307,7 +322,20 @@ class _ListingBottomSheetState extends ConsumerState<ListingBottomSheet> {
           const SizedBox(height: 16),
 
           // ── Hành động ─────────────────────────────────────────────────────
-          if (isExpired)
+          if (canOpenReservation)
+            ElevatedButton.icon(
+              onPressed: () {
+                final router = GoRouter.of(context);
+                Navigator.of(context).pop();
+                router.push(
+                    RoutePaths.reservationDetailPath(listing.reservationId!));
+              },
+              icon: const Icon(Icons.qr_code_rounded),
+              label: AppText(currentUserId == listing.ownerId
+                  ? 'Xác nhận bàn giao'
+                  : 'Xem mã nhận hàng'),
+            )
+          else if (isExpired || listing.status != ListingStatus.available)
             Container(
               alignment: Alignment.center,
               padding: const EdgeInsets.all(12),

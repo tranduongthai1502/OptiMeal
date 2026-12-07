@@ -73,6 +73,8 @@ class FoodListing {
   final String ownerName;
   final UserRole ownerType;
   final ListingStatus status;
+  final String? reservationId;
+  final String? receiverId;
   final bool isCharityPoint;
   final DateTime createdAt;
 
@@ -98,6 +100,8 @@ class FoodListing {
     required this.ownerName,
     required this.ownerType,
     required this.status,
+    this.reservationId,
+    this.receiverId,
     this.isCharityPoint = false,
     required this.createdAt,
   });

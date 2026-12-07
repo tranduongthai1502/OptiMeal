@@ -116,17 +116,34 @@ final GoRouter appRouter = GoRouter(
       path: RoutePaths.onboardingRole,
       builder: (context, state) => const RoleSelectionScreen(),
     ),
-    GoRoute(
-      path: RoutePaths.home,
-      builder: (context, state) => const HomeDashboardScreen(),
-    ),
-    GoRoute(
-      path: RoutePaths.mapSearch,
-      builder: (context, state) => const HomeMapSearchScreen(),
-    ),
-    GoRoute(
-      path: RoutePaths.recipeCopilot,
-      builder: (context, state) => const RecipeCopilotScreen(),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) => navigationShell,
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RoutePaths.home,
+              builder: (context, state) => const HomeDashboardScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RoutePaths.mapSearch,
+              builder: (context, state) => const HomeMapSearchScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: RoutePaths.recipeCopilot,
+              builder: (context, state) => const RecipeCopilotScreen(),
+            ),
+          ],
+        ),
+      ],
     ),
     GoRoute(
       path: RoutePaths.recipeDetail,

@@ -166,7 +166,7 @@ class _LocationPickerScreenState extends ConsumerState<LocationPickerScreen> {
                     Marker(
                       point: _selectedPosition!,
                       width: 100,
-                      height: 80,
+                      height: 96,
                       child: const MapPinWidget(
                         data: MapPinData(
                           id: 'picker',

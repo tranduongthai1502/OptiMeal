@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/app_loading_indicator.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../domain/entities/reservation.dart';
 import '../providers/reservation_provider.dart';
 
@@ -56,10 +57,14 @@ class ReservationDetailScreen extends ConsumerWidget {
     Reservation reservation,
     Duration remainingTime,
   ) {
+    final isCancelled = reservation.status == ReservationStatus.cancelled;
     final isExpired = reservation.status == ReservationStatus.expired ||
         (reservation.status == ReservationStatus.held &&
             remainingTime <= Duration.zero);
     final isCompleted = reservation.status == ReservationStatus.completed;
+    final currentUserId = ref.watch(authStateProvider).user?.id;
+    final isReceiver = currentUserId == reservation.claimerId;
+    final isOwner = currentUserId == reservation.ownerId;
 
     return Scaffold(
       appBar: AppBar(
@@ -83,14 +88,14 @@ class ReservationDetailScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: isCompleted
                       ? AppColors.primaryContainer
-                      : isExpired
+                      : isExpired || isCancelled
                           ? const Color(0xFFFFEBEE)
                           : const Color(0xFFFFF8E1),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
                     color: isCompleted
                         ? AppColors.primary
-                        : isExpired
+                        : isExpired || isCancelled
                             ? AppColors.error
                             : AppColors.warning,
                   ),
@@ -121,26 +126,28 @@ class ReservationDetailScreen extends ConsumerWidget {
                           color: AppColors.textSecondaryLight,
                         ),
                       ),
-                    ] else if (isExpired) ...[
+                    ] else if (isExpired || isCancelled) ...[
                       const Icon(
                         Icons.timer_off_outlined,
                         color: AppColors.error,
                         size: 48,
                       ),
                       const SizedBox(height: 8),
-                      const AppText(
-                        'ĐÃ HẾT HẠN GIỮ CHỖ',
-                        style: TextStyle(
+                      AppText(
+                        isCancelled ? 'ĐÃ HỦY GIỮ CHỖ' : 'ĐÃ HẾT HẠN GIỮ CHỖ',
+                        style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 18,
                           color: AppColors.error,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const AppText(
-                        'Thời gian giữ chỗ 20 phút đã kết thúc. Thực phẩm đã được trả lại danh sách cộng đồng.',
+                      AppText(
+                        isCancelled
+                            ? 'Lượt giữ chỗ đã được hủy.'
+                            : 'Thời gian giữ chỗ 20 phút đã kết thúc. Thực phẩm đã được trả lại danh sách cộng đồng.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.textSecondaryLight,
                         ),
@@ -189,8 +196,10 @@ class ReservationDetailScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              // QR Code Section for pickup verification (Double-handshake QR)
-              if (!isExpired) ...[
+              // Người nhận xuất trình QR; người cho quét để xác nhận bàn giao.
+              if (reservation.status == ReservationStatus.held &&
+                  !isExpired &&
+                  isReceiver) ...[
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
@@ -210,7 +219,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                           ),
                           SizedBox(width: 8),
                           AppText(
-                            'XÁC THỰC HAI CHIỀU (DOUBLE-HANDSHAKE)',
+                            'MÃ NHẬN HÀNG',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
@@ -221,7 +230,7 @@ class ReservationDetailScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       const AppText(
-                        'Xuất trình mã này cho bên cho quét, hoặc bấm nút bên dưới để quét mã QR của bên cho để hoàn tất bàn giao.',
+                        'Đưa mã này cho người cho thực phẩm quét khi nhận hàng.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
@@ -255,21 +264,6 @@ class ReservationDetailScreen extends ConsumerWidget {
                           color: AppColors.textSecondaryLight,
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        icon: const Icon(
-                          Icons.qr_code_scanner,
-                          color: AppColors.primary,
-                        ),
-                        label: const AppText(
-                          'Quét mã của bên đối tác (Handshake)',
-                        ),
-                        onPressed: () {
-                          context.push(
-                            RoutePaths.qrScannerPath(reservation.id),
-                          );
-                        },
-                      ),
                     ],
                   ),
                 ),
@@ -277,34 +271,46 @@ class ReservationDetailScreen extends ConsumerWidget {
 
               const SizedBox(height: 24),
 
-              // Donor/Store action to scan QR
-              OutlinedButton.icon(
-                onPressed: () {
-                  context.push(RoutePaths.qrScannerPath(reservation.id));
-                },
-                icon: const Icon(Icons.qr_code_scanner_rounded),
-                label: const AppText('Người cho quét mã xác nhận tại đây'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  side: const BorderSide(color: AppColors.secondary),
-                  foregroundColor: AppColors.secondary,
+              if (reservation.status == ReservationStatus.held &&
+                  !isExpired &&
+                  isOwner)
+                OutlinedButton.icon(
+                  onPressed: () {
+                    context.push(RoutePaths.qrScannerPath(reservation.id));
+                  },
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  label: const AppText(
+                      'Quét QR của người nhận để xác nhận đã lấy hàng'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    side: const BorderSide(color: AppColors.secondary),
+                    foregroundColor: AppColors.secondary,
+                  ),
                 ),
-              ),
 
               const SizedBox(height: 12),
 
               if (reservation.status == ReservationStatus.held &&
-                  !isExpired) ...[
+                  !isExpired &&
+                  isReceiver) ...[
                 TextButton(
                   onPressed: () async {
-                    await ref
+                    final cancelled = await ref
                         .read(reservationNotifierProvider.notifier)
-                        .cancelReservation();
-                    if (context.mounted) {
+                        .cancelReservation(reservation.id);
+                    if (context.mounted && cancelled) {
+                      ref.invalidate(reservationByIdProvider(reservation.id));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: AppText('Đã hủy giữ chỗ.')),
                       );
                       context.pop();
+                    } else if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: AppText(ref
+                                .read(reservationNotifierProvider)
+                                .errorMessage ??
+                            'Không hủy được lượt giữ chỗ.'),
+                      ));
                     }
                   },
                   child: const AppText(

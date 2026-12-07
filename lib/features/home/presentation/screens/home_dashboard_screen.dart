@@ -10,6 +10,7 @@ import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../listings/domain/entities/food_listing.dart';
 import '../../../listings/presentation/providers/listings_provider.dart';
 import '../../../listings/presentation/widgets/listing_card.dart';
 import '../../../map_search/presentation/providers/location_provider.dart';
@@ -70,7 +71,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         iconColor: AppColors.onSecondaryFixed,
         icon: Icons.radar_rounded,
         label: 'Food Map',
-        onTap: () => context.push(RoutePaths.mapSearch),
+        onTap: () => context.go(RoutePaths.mapSearch),
       ),
       QuickAction(
         bgColor: AppColors.surfaceHigh,
@@ -78,7 +79,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         icon: Icons.soup_kitchen_rounded,
         label: 'AI Copilot',
         badge: 'New',
-        onTap: () => context.push(RoutePaths.recipeCopilot),
+        onTap: () => context.go(RoutePaths.recipeCopilot),
       ),
       QuickAction(
         bgColor: AppColors.surfaceLow,
@@ -103,7 +104,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       AppBottomNavItem(
         icon: Icons.near_me_outlined,
         label: 'Food Map',
-        onTap: () => context.push(RoutePaths.mapSearch),
+        onTap: () => context.go(RoutePaths.mapSearch),
       ),
       AppBottomNavItem(
         icon: Icons.add,
@@ -114,7 +115,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       AppBottomNavItem(
         icon: Icons.auto_awesome_outlined,
         label: 'AI Copilot',
-        onTap: () => context.push(RoutePaths.recipeCopilot),
+        onTap: () => context.go(RoutePaths.recipeCopilot),
       ),
       AppBottomNavItem(
         icon: Icons.person_outline,
@@ -177,12 +178,27 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                   ),
                   const SizedBox(height: 18),
 
+                  if (user != null) ...[
+                    _reservedSection(
+                      title: 'Đang chờ bạn bàn giao',
+                      listings:
+                          ref.watch(ownedReservedListingsProvider(user.id)),
+                      buttonLabel: 'Mở lượt giao hàng',
+                    ),
+                    _reservedSection(
+                      title: 'Đơn bạn đang giữ chỗ',
+                      listings:
+                          ref.watch(receivedReservedListingsProvider(user.id)),
+                      buttonLabel: 'Xem mã nhận hàng',
+                    ),
+                  ],
+
                   // Section header
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     child: SectionHeader(
                       title: 'Tin thực phẩm đang có',
-                      onSeeAll: () => context.push(RoutePaths.mapSearch),
+                      onSeeAll: () => context.go(RoutePaths.mapSearch),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -250,7 +266,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
               bottom: false,
               child: HomeDashboardAppBar(
                 locationLabel: locationLabel,
-                onLocationTap: () => context.push(RoutePaths.mapSearch),
+                onLocationTap: () => context.go(RoutePaths.mapSearch),
                 onProfileTap: () => context.push(RoutePaths.profile),
                 onSettingsTap: () => context.push(RoutePaths.settings),
                 onHelpTap: () => showAboutDialog(
@@ -276,6 +292,38 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reservedSection({
+    required String title,
+    required AsyncValue<List<FoodListing>> listings,
+    required String buttonLabel,
+  }) {
+    final items = listings.valueOrNull ?? const <FoodListing>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppText(title,
+              style:
+                  const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          for (final listing in items)
+            Card(
+              child: ListTile(
+                title: AppText(listing.title),
+                subtitle: AppText(buttonLabel),
+                trailing: const Icon(Icons.qr_code_rounded),
+                onTap: () => context.push(
+                  RoutePaths.reservationDetailPath(listing.reservationId!),
+                ),
+              ),
+            ),
         ],
       ),
     );

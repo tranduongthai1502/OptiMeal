@@ -110,7 +110,7 @@ void main() {
         claimerId: 'claimer-1',
         ownerId: 'owner-1',
       );
-      const qrCodeData = 'OPTIMEAL-HANDSHAKE-RECEIVER-reservation-1-claimer-1';
+      const qrCodeData = 'OPTIMEAL-PICKUP-reservation-1-claimer-1';
       when(
         () => mockRepository.confirmPickup(
           reservationId: 'reservation-1',

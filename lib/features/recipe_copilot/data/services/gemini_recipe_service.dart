@@ -53,6 +53,49 @@ class GeminiRecipeService {
 
   void close() => _client.close();
 
+  Future<String> sendMessage({
+    required String message,
+    required List<Map<String, String>> history,
+    required String languageCode,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw const GeminiRecipeException('Vui lòng đăng nhập để hỏi trợ lý.');
+    }
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty) {
+      throw const GeminiRecipeException('Phiên đăng nhập đã hết hạn.');
+    }
+    final response = await _client
+        .post(
+          Uri.parse('$_apiBaseUrl/api/chat'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token'
+          },
+          body: jsonEncode({
+            'message': message,
+            'history': history,
+            'languageCode': languageCode
+          }),
+        )
+        .timeout(const Duration(seconds: 100));
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final error = body['error'] as Map<String, dynamic>?;
+      throw GeminiRecipeException(
+          error?['message']?.toString() ??
+              'Backend trả lỗi (${response.statusCode}).',
+          quotaExhausted: error?['quotaExhausted'] == true);
+    }
+    final answer = body['answer']?.toString().trim() ?? '';
+    if (answer.isEmpty) {
+      throw const GeminiRecipeException(
+          'Trợ lý chưa trả lời. Vui lòng thử lại.');
+    }
+    return answer;
+  }
+
   Future<List<RecipeSuggestion>> generateRecipes({
     required List<String> ingredients,
     required int servings,

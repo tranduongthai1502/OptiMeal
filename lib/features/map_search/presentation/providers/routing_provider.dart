@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 
-import '../../data/services/ors_routing_service.dart';
+import '../../data/services/osrm_routing_service.dart';
 import '../../domain/entities/route_result.dart';
 
-/// Đích đến đang được xem tuyến đường.
-/// null = không hiển thị tuyến.
-final routeTargetProvider = StateProvider<LatLng?>((ref) => null);
+/// Tuyến đường được yêu cầu. Giữ nguyên điểm bắt đầu khi GPS cập nhật để
+/// không gọi lại OSRM liên tục trong lúc người dùng di chuyển.
+final activeRouteProvider = StateProvider<RouteParams?>((ref) => null);
 
 /// Tham số cặp (from, to) dùng làm key cho routeProvider.family.
 /// Implements == và hashCode để cache đúng cách.
@@ -35,12 +35,12 @@ class RouteParams {
       );
 }
 
-/// FutureProvider lấy tuyến đường ORS.
+/// FutureProvider lấy tuyến đường OSRM.
 /// - autoDispose: huỷ khi không còn được lắng nghe.
 /// - family: cache riêng theo từng cặp (from, to) — tránh gọi lặp.
 /// - Chỉ gọi API khi người dùng chủ động bấm nút "Xem đường đi".
 final routeProvider =
     FutureProvider.autoDispose.family<RouteResult, RouteParams>((ref, params) {
-  final service = OrsRoutingService();
+  final service = OsrmRoutingService();
   return service.getRoute(from: params.from, to: params.to);
 });
