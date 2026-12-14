@@ -1,13 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/routing/route_paths.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../listings/domain/entities/food_listing.dart';
 import '../../../listings/presentation/providers/listings_provider.dart';
 import '../../../listings/presentation/widgets/listing_card.dart';
 import '../../../map_search/presentation/providers/location_provider.dart';
@@ -68,7 +71,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         iconColor: AppColors.onSecondaryFixed,
         icon: Icons.radar_rounded,
         label: 'Food Map',
-        onTap: () => context.push(RoutePaths.mapSearch),
+        onTap: () => context.go(RoutePaths.mapSearch),
       ),
       QuickAction(
         bgColor: AppColors.surfaceHigh,
@@ -76,7 +79,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
         icon: Icons.soup_kitchen_rounded,
         label: 'AI Copilot',
         badge: 'New',
-        onTap: () => context.push(RoutePaths.recipeCopilot),
+        onTap: () => context.go(RoutePaths.recipeCopilot),
       ),
       QuickAction(
         bgColor: AppColors.surfaceLow,
@@ -101,7 +104,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       AppBottomNavItem(
         icon: Icons.near_me_outlined,
         label: 'Food Map',
-        onTap: () => context.push(RoutePaths.mapSearch),
+        onTap: () => context.go(RoutePaths.mapSearch),
       ),
       AppBottomNavItem(
         icon: Icons.add,
@@ -112,7 +115,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
       AppBottomNavItem(
         icon: Icons.auto_awesome_outlined,
         label: 'AI Copilot',
-        onTap: () => context.push(RoutePaths.recipeCopilot),
+        onTap: () => context.go(RoutePaths.recipeCopilot),
       ),
       AppBottomNavItem(
         icon: Icons.person_outline,
@@ -127,16 +130,21 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     final locationState = ref.watch(locationProvider);
     final user = ref.watch(authStateProvider).user;
     final accountLabel = user != null
         ? (user.displayName != null && user.displayName!.isNotEmpty
             ? user.displayName
-            : (user.phoneNumber.isNotEmpty ? user.phoneNumber : 'Đã đăng nhập'))
-        : 'Chưa đăng nhập';
+            : (user.phoneNumber.isNotEmpty
+                ? user.phoneNumber
+                : (isEnglish ? 'Signed in' : 'Đã đăng nhập')))
+        : (isEnglish ? 'Not signed in' : 'Chưa đăng nhập');
     final locationLabel = locationState.hasPosition
         ? accountLabel
-        : 'Bật định vị để tìm món gần bạn';
+        : (isEnglish
+            ? 'Enable location to find food near you'
+            : 'Bật định vị để tìm món gần bạn');
 
     return Scaffold(
       backgroundColor: AppColors.bgSurface,
@@ -170,12 +178,27 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                   ),
                   const SizedBox(height: 18),
 
+                  if (user != null) ...[
+                    _reservedSection(
+                      title: 'Đang chờ bạn bàn giao',
+                      listings:
+                          ref.watch(ownedReservedListingsProvider(user.id)),
+                      buttonLabel: 'Mở lượt giao hàng',
+                    ),
+                    _reservedSection(
+                      title: 'Đơn bạn đang giữ chỗ',
+                      listings:
+                          ref.watch(receivedReservedListingsProvider(user.id)),
+                      buttonLabel: 'Xem mã nhận hàng',
+                    ),
+                  ],
+
                   // Section header
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     child: SectionHeader(
                       title: 'Tin thực phẩm đang có',
-                      onSeeAll: () => context.push(RoutePaths.mapSearch),
+                      onSeeAll: () => context.go(RoutePaths.mapSearch),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -186,7 +209,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                           loading: () => const Center(
                             child: CircularProgressIndicator(),
                           ),
-                          error: (error, _) => Text(
+                          error: (error, _) => AppText(
                             'Không tải được tin thực phẩm: $error',
                             style: const TextStyle(color: AppColors.error),
                           ),
@@ -197,7 +220,7 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
                             if (activeListings.isEmpty) {
                               return const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 24.0),
-                                child: Text(
+                                child: AppText(
                                   'Chưa có tin thực phẩm nào được ghim. Bạn hãy là người đầu tiên ghim thực phẩm nhé!',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
@@ -243,11 +266,64 @@ class _HomeDashboardScreenState extends ConsumerState<HomeDashboardScreen> {
               bottom: false,
               child: HomeDashboardAppBar(
                 locationLabel: locationLabel,
-                onLocationTap: () => context.push(RoutePaths.mapSearch),
+                onLocationTap: () => context.go(RoutePaths.mapSearch),
                 onProfileTap: () => context.push(RoutePaths.profile),
+                onSettingsTap: () => context.push(RoutePaths.settings),
+                onHelpTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: AppConstants.appName,
+                  applicationVersion: '1.0.0',
+                  children: [
+                    AppText(
+                      Localizations.localeOf(context).languageCode == 'en'
+                          ? 'OptiMeal connects the community to share and receive food that is still safe to eat, helping reduce food waste.'
+                          : 'OptiMeal kết nối cộng đồng để chia sẻ và nhận thực phẩm còn sử dụng được, góp phần giảm lãng phí thực phẩm.',
+                    ),
+                  ],
+                ),
+                onLogoutTap: () async {
+                  await ref.read(authStateProvider.notifier).signOut();
+                  if (context.mounted) context.go(RoutePaths.login);
+                },
+                displayName: user?.displayName,
+                email: user?.email,
+                phoneNumber: user?.phoneNumber,
+                avatarUrl: user?.avatarUrl,
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reservedSection({
+    required String title,
+    required AsyncValue<List<FoodListing>> listings,
+    required String buttonLabel,
+  }) {
+    final items = listings.valueOrNull ?? const <FoodListing>[];
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppText(title,
+              style:
+                  const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          for (final listing in items)
+            Card(
+              child: ListTile(
+                title: AppText(listing.title),
+                subtitle: AppText(buttonLabel),
+                trailing: const Icon(Icons.qr_code_rounded),
+                onTap: () => context.push(
+                  RoutePaths.reservationDetailPath(listing.reservationId!),
+                ),
+              ),
+            ),
         ],
       ),
     );

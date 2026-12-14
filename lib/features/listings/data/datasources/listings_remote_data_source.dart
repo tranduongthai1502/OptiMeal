@@ -60,9 +60,11 @@ class ListingsFirebaseDataSourceImpl implements ListingsRemoteDataSource {
     FoodCondition? condition,
     FoodCategory? category,
   }) async {
-    // Truy vấn sắp xếp theo createdAt giảm dần (không cần composite index, không lỗi 400 trên Firestore)
-    final snapshot =
-        await _col.orderBy('createdAt', descending: true).limit(100).get();
+    // Lọc trạng thái trên Firestore trước khi lọc khoảng cách ở client.
+    // Không giới hạn theo số bài mới nhất: như vậy có thể bỏ sót đơn ở gần.
+    final snapshot = await _col
+        .where('status', isEqualTo: ListingStatus.available.name)
+        .get();
 
     var listings = snapshot.docs
         .map((doc) => FoodListingModel.fromMap(doc.data(), doc.id))
@@ -70,6 +72,7 @@ class ListingsFirebaseDataSourceImpl implements ListingsRemoteDataSource {
             listing.status == ListingStatus.available &&
             listing.expiresAt.isAfter(DateTime.now()))
         .toList();
+    listings.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     if (condition != null) {
       listings = listings.where((l) => l.condition == condition).toList();
@@ -148,11 +151,10 @@ class ListingsFirebaseDataSourceImpl implements ListingsRemoteDataSource {
     required double longitude,
     required double radiusKm,
   }) {
-    // Truy vấn sắp xếp theo createdAt giảm dần (không cần composite index trên Firestore)
-    // Sau đó lọc status, expiresAt và khoảng cách client-side
+    // Lấy tất cả đơn còn available để không bỏ sót đơn gần nhưng đăng cũ.
+    // Firestore chưa có geohash nên expiresAt và khoảng cách vẫn lọc client-side.
     return _col
-        .orderBy('createdAt', descending: true)
-        .limit(200)
+        .where('status', isEqualTo: ListingStatus.available.name)
         .snapshots()
         .map((snapshot) {
       final nowMs = DateTime.now().millisecondsSinceEpoch;
@@ -162,6 +164,7 @@ class ListingsFirebaseDataSourceImpl implements ListingsRemoteDataSource {
               listing.status == ListingStatus.available &&
               listing.expiresAt.millisecondsSinceEpoch > nowMs)
           .toList();
+      all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       // Lọc theo khoảng cách nếu có toạ độ hợp lệ
       if (latitude != 0 && longitude != 0 && radiusKm > 0) {
@@ -194,8 +197,11 @@ class ListingsFirebaseDataSourceImpl implements ListingsRemoteDataSource {
         throw Exception('Đơn không tồn tại.');
       }
       final status = snapshot.data()?['status'] as String?;
-      if (status != ListingStatus.available.name) {
-        // Đơn đã được nhận hoặc hết hạn
+      final data = snapshot.data()!;
+      final expiresAt = FoodListingModel.fromMap(data, snapshot.id).expiresAt;
+      if (status != ListingStatus.available.name ||
+          !expiresAt.isAfter(DateTime.now()) ||
+          data['ownerId'] == receiverId) {
         claimed = false;
         return;
       }

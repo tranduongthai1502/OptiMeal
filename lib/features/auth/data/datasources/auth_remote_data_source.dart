@@ -11,6 +11,8 @@ import '../../domain/entities/user_entity.dart';
 /// Contract for Authentication remote data source.
 /// Abstracted so it can be swapped with Firebase, Supabase, or custom REST API.
 abstract class AuthRemoteDataSource {
+  Future<UserModel> signInWithGoogle();
+
   Future<String> sendOtp(String phoneNumber);
 
   Future<UserModel> verifyOtp({
@@ -23,14 +25,15 @@ abstract class AuthRemoteDataSource {
   Future<UserModel> updateUserRole({
     required String userId,
     required UserRole role,
-    String? displayName,
+    required String displayName,
+    required String phoneNumber,
   });
 
   Future<void> signOut();
 }
 
 /// Firebase implementation for AuthRemoteDataSource.
-/// Uses FirebaseAuth (Phone OTP) & Cloud Firestore (users collection).
+/// Uses FirebaseAuth (Google and legacy Phone OTP) & Cloud Firestore.
 class AuthFirebaseDataSourceImpl implements AuthRemoteDataSource {
   final FirebaseAuth? _injectedAuth;
   final FirebaseFirestore? _injectedFirestore;
@@ -48,6 +51,62 @@ class AuthFirebaseDataSourceImpl implements AuthRemoteDataSource {
 
   CollectionReference<Map<String, dynamic>> get _usersCol =>
       _firestore.collection('users');
+
+  @override
+  Future<UserModel> signInWithGoogle() async {
+    try {
+      late final UserCredential credential;
+      if (kIsWeb) {
+        credential = await _firebaseAuth.signInWithPopup(GoogleAuthProvider());
+      } else {
+        credential =
+            await _firebaseAuth.signInWithProvider(GoogleAuthProvider());
+      }
+
+      final firebaseUser = credential.user;
+      if (firebaseUser == null) {
+        throw const AuthException('Google không trả về tài khoản đã xác thực.');
+      }
+
+      final docRef = _usersCol.doc(firebaseUser.uid);
+      final snapshot = await docRef.get();
+      if (!snapshot.exists) {
+        final user = UserModel(
+          id: firebaseUser.uid,
+          phoneNumber: firebaseUser.phoneNumber ?? '',
+          email: firebaseUser.email,
+          // The profile name is collected by OptiMeal during first-time setup.
+          displayName: null,
+          avatarUrl: firebaseUser.photoURL,
+          role: null,
+          createdAt: DateTime.now(),
+          isNewUser: credential.additionalUserInfo?.isNewUser ?? true,
+        );
+        await docRef.set(user.toMap());
+        return user;
+      }
+
+      final existingUser = UserModel.fromMap(snapshot.data()!, snapshot.id);
+      final updatedUser = UserModel(
+        id: existingUser.id,
+        phoneNumber: existingUser.phoneNumber,
+        email: firebaseUser.email ?? existingUser.email,
+        displayName: existingUser.displayName ?? firebaseUser.displayName,
+        avatarUrl: existingUser.avatarUrl ?? firebaseUser.photoURL,
+        role: existingUser.role,
+        reputationScore: existingUser.reputationScore,
+        totalDonations: existingUser.totalDonations,
+        totalPickups: existingUser.totalPickups,
+        noShowCount: existingUser.noShowCount,
+        isRestricted: existingUser.isRestricted,
+        createdAt: existingUser.createdAt,
+      );
+      await docRef.set(updatedUser.toMap(), SetOptions(merge: true));
+      return updatedUser;
+    } on FirebaseAuthException catch (error) {
+      throw _toAuthException(error);
+    }
+  }
 
   @override
   Future<String> sendOtp(String phoneNumber) async {
@@ -137,7 +196,12 @@ class AuthFirebaseDataSourceImpl implements AuthRemoteDataSource {
       'quota-exceeded' =>
         'Dịch vụ gửi OTP đã hết hạn mức. Vui lòng thử lại sau.',
       'operation-not-allowed' =>
-        'Đăng nhập bằng số điện thoại chưa được bật trong Firebase.',
+        'Phương thức đăng nhập chưa được bật trong Firebase Authentication.',
+      'popup-closed-by-user' ||
+      'cancelled-popup-request' =>
+        'Bạn đã đóng cửa sổ đăng nhập Google.',
+      'account-exists-with-different-credential' =>
+        'Email này đã được đăng ký bằng một phương thức đăng nhập khác.',
       'configuration-not-found' =>
         'Firebase Authentication chưa được cấu hình cho project. Hãy bật Phone trong Firebase Console.',
       'unauthorized-domain' =>
@@ -155,8 +219,7 @@ class AuthFirebaseDataSourceImpl implements AuthRemoteDataSource {
       _ => error.message == null ||
               error.message!.trim().isEmpty ||
               error.message!.trim().toLowerCase() == 'error'
-          ? 'Firebase không gửi được OTP. Kiểm tra cấu hình Phone Authentication, '
-              'tên miền được phép, reCAPTCHA và hạn mức SMS.'
+          ? 'Không thể đăng nhập Google. Kiểm tra Google provider và cấu hình OAuth trong Firebase.'
           : error.message!,
     };
     return AuthException('$message (mã Firebase: ${error.code})', error.code);
@@ -188,13 +251,15 @@ class AuthFirebaseDataSourceImpl implements AuthRemoteDataSource {
   Future<UserModel> updateUserRole({
     required String userId,
     required UserRole role,
-    String? displayName,
+    required String displayName,
+    required String phoneNumber,
   }) async {
     final docRef = _usersCol.doc(userId);
 
     await docRef.update({
       'role': role.name,
-      if (displayName != null) 'displayName': displayName,
+      'displayName': displayName,
+      'phoneNumber': phoneNumber,
     });
 
     final snapshot = await docRef.get();

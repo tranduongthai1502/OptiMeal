@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../theme/app_colors.dart';
 import '../utils/date_time_utils.dart';
 
@@ -40,7 +41,7 @@ class SectionHeader extends StatelessWidget {
           children: [
             CircleAvatar(radius: 4, backgroundColor: dotColor),
             const SizedBox(width: 8),
-            Text(
+            AppText(
               title,
               style: const TextStyle(
                 fontSize: 16,
@@ -55,7 +56,7 @@ class SectionHeader extends StatelessWidget {
             onTap: onSeeAll,
             child: const Row(
               children: [
-                Text(
+                AppText(
                   'See all',
                   style: TextStyle(
                     fontSize: 13,
@@ -96,7 +97,7 @@ class UrgentTag extends StatelessWidget {
         children: [
           const CircleAvatar(radius: 2.5, backgroundColor: Colors.white),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             label,
             style: const TextStyle(
               fontSize: 10,
@@ -158,7 +159,7 @@ class FilterChipBar extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Text(
+                child: AppText(
                   labels[index],
                   style: TextStyle(
                     fontSize: 12,
@@ -216,7 +217,7 @@ class _CountdownTextState extends State<CountdownText> {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
+    return AppText(
       DateTimeUtils.formatCountdown(_remaining),
       style: widget.style,
     );
@@ -322,7 +323,7 @@ class _NavItem extends StatelessWidget {
                   : AppColors.onSurfaceVariant,
             ),
             const SizedBox(height: 2),
-            Text(
+            AppText(
               item.label,
               style: TextStyle(
                 fontSize: 10,

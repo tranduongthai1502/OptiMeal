@@ -16,6 +16,7 @@ enum UserRole {
 class UserEntity {
   final String id;
   final String phoneNumber;
+  final String? email;
   final String? displayName;
   final String? avatarUrl;
   final UserRole? role;
@@ -30,6 +31,7 @@ class UserEntity {
   const UserEntity({
     required this.id,
     required this.phoneNumber,
+    this.email,
     this.displayName,
     this.avatarUrl,
     this.role,

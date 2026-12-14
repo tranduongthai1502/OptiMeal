@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
@@ -10,7 +11,7 @@ class StoreProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Hồ sơ cửa hàng đối tác')),
+      appBar: AppBar(title: const AppText('Hồ sơ cửa hàng đối tác')),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -23,7 +24,7 @@ class StoreProfileScreen extends StatelessWidget {
                 color: AppColors.textSecondaryLight,
               ),
               const SizedBox(height: 16),
-              Text(
+              AppText(
                 'Chưa có dữ liệu cửa hàng cho mã $storeId.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(

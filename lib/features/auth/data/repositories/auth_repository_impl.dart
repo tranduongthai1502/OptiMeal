@@ -17,6 +17,19 @@ class AuthRepositoryImpl implements AuthRepository {
   });
 
   @override
+  Future<Either<Failure, UserEntity>> signInWithGoogle() async {
+    try {
+      // Start OAuth immediately from the user's tap; an async connectivity
+      // preflight can cause browsers to block Firebase's sign-in popup.
+      return Right(await remoteDataSource.signInWithGoogle());
+    } on AppException catch (e) {
+      return Left(AuthFailure(e.message, e.code));
+    } catch (e) {
+      return Left(ServerFailure(e.toString()));
+    }
+  }
+
+  @override
   Future<Either<Failure, String>> sendOtp(String phoneNumber) async {
     if (!await networkInfo.isConnected) {
       return const Left(NetworkFailure());
@@ -66,7 +79,8 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, UserEntity>> updateUserRole({
     required String userId,
     required UserRole role,
-    String? displayName,
+    required String displayName,
+    required String phoneNumber,
   }) async {
     if (!await networkInfo.isConnected) {
       return const Left(NetworkFailure());
@@ -76,6 +90,7 @@ class AuthRepositoryImpl implements AuthRepository {
         userId: userId,
         role: role,
         displayName: displayName,
+        phoneNumber: phoneNumber,
       );
       return Right(user);
     } catch (e) {

@@ -52,7 +52,7 @@ class ReservationRepositoryImpl implements ReservationRepository {
       );
       return Right(model);
     } catch (e) {
-      return const Left(ReservationFailure('Xác nhận giao nhận thất bại.'));
+      return Left(ReservationFailure('Xác nhận giao nhận thất bại: $e'));
     }
   }
 

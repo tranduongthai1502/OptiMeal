@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/network/network_info.dart';
 import '../../../map_search/presentation/providers/location_provider.dart';
 import '../../data/datasources/listings_remote_data_source.dart';
+import '../../data/models/food_listing_model.dart';
 import '../../data/repositories/listings_repository_impl.dart';
 import '../../domain/entities/food_listing.dart';
 import '../../domain/repositories/listings_repository.dart';
@@ -77,6 +79,31 @@ final listingDetailProvider =
     (failure) => throw Exception(failure.message),
     (listing) => listing,
   );
+});
+
+/// Tin đang giữ chỗ của một người, cập nhật realtime để cả hai bên mở QR.
+final ownedReservedListingsProvider =
+    StreamProvider.family.autoDispose<List<FoodListing>, String>((ref, userId) {
+  final listings = FirebaseFirestore.instance.collection('food_listings');
+  return listings.where('ownerId', isEqualTo: userId).snapshots().map(
+      (snapshot) => snapshot.docs
+          .map((doc) => FoodListingModel.fromMap(doc.data(), doc.id))
+          .where((listing) =>
+              listing.status == ListingStatus.reserved &&
+              listing.reservationId != null)
+          .toList());
+});
+
+final receivedReservedListingsProvider =
+    StreamProvider.family.autoDispose<List<FoodListing>, String>((ref, userId) {
+  final listings = FirebaseFirestore.instance.collection('food_listings');
+  return listings.where('receiverId', isEqualTo: userId).snapshots().map(
+      (snapshot) => snapshot.docs
+          .map((doc) => FoodListingModel.fromMap(doc.data(), doc.id))
+          .where((listing) =>
+              listing.status == ListingStatus.reserved &&
+              listing.reservationId != null)
+          .toList());
 });
 
 // ── Claim listing (Firestore transaction) ────────────────────────────────────

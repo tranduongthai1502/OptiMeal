@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/primary_button.dart';
+import '../../data/services/qr_image_decoder.dart';
 import '../providers/reservation_provider.dart';
 
 class QrScannerScreen extends ConsumerStatefulWidget {
@@ -42,22 +45,25 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
 
     final success = await ref
         .read(reservationNotifierProvider.notifier)
-        .confirmPickup(code);
+        .confirmPickup(widget.reservationId, code);
 
     if (!mounted) return;
 
     if (success) {
+      ref.invalidate(reservationByIdProvider(widget.reservationId));
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Xác nhận giao nhận thành công! Đã hoàn tất chia sẻ.'),
+          content:
+              AppText('Xác nhận giao nhận thành công! Đã hoàn tất chia sẻ.'),
           backgroundColor: AppColors.primary,
         ),
       );
       context.pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Mã QR không khớp với lượt giữ chỗ này.'),
+        SnackBar(
+          content: AppText(ref.read(reservationNotifierProvider).errorMessage ??
+              'Mã QR không khớp với lượt giữ chỗ này.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -65,11 +71,41 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
     }
   }
 
+  Future<void> _pickQrImage() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery);
+      if (image == null) return;
+
+      final code =
+          await compute(QrImageDecoder.decode, await image.readAsBytes());
+      if (!mounted) return;
+      if (code == null || code.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: AppText('Ảnh này không có mã QR đọc được.'),
+          backgroundColor: AppColors.error,
+        ));
+        return;
+      }
+      await _processCode(code);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: AppText('Không mở hoặc đọc được ảnh đã chọn.'),
+          backgroundColor: AppColors.error,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Quét mã QR xác nhận'),
+        title: const AppText('Quét mã QR xác nhận'),
         actions: [
           IconButton(
             icon: ValueListenableBuilder<MobileScannerState>(
@@ -124,20 +160,23 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                     color: Colors.black.withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
+                  child: const AppText(
                     'Hướng camera về phía mã QR trên điện thoại người nhận',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                 ),
-                const SizedBox(height: 16),
-                // Manual confirmation fallback button
-                PrimaryButton(
-                  label: 'Xác nhận thủ công (Không quét mã)',
-                  icon: Icons.check_circle_outline,
-                  isLoading: _isProcessing,
-                  backgroundColor: AppColors.secondary,
-                  onPressed: () => _processCode('MANUAL_CONFIRMATION'),
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  onPressed: _isProcessing ? null : _pickQrImage,
+                  icon: _isProcessing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.photo_library_outlined),
+                  label: const AppText('Chọn ảnh QR từ máy'),
                 ),
               ],
             ),

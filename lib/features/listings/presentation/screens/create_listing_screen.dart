@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -95,7 +96,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
+          content: AppText(
             result.distanceKm > 0
                 ? 'Đã chọn vị trí bàn giao (Cách bạn ${LocationUtils.formatDistance(result.distanceKm)})'
                 : 'Đã chọn vị trí bàn giao trên bản đồ',
@@ -133,7 +134,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Lỗi chọn ảnh: $e'),
+            content: AppText('Lỗi chọn ảnh: $e'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -148,7 +149,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     if (targetList.length >= maxCount) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Tối đa $maxCount ảnh cho mục này.'),
+          content: AppText('Tối đa $maxCount ảnh cho mục này.'),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -166,7 +167,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 6),
-              child: Text(
+              child: AppText(
                 isLocationPhoto
                     ? 'Chụp / Chọn ảnh điểm nhận ngoài đời'
                     : 'Chụp / Chọn ảnh mẻ thực phẩm',
@@ -177,7 +178,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             ListTile(
               leading: const Icon(Icons.camera_alt_rounded,
                   color: AppColors.primary),
-              title: const Text('Chụp ảnh mới (Camera)'),
+              title: const AppText('Chụp ảnh mới (Camera)'),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickPhoto(
@@ -189,7 +190,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             ListTile(
               leading: const Icon(Icons.photo_library_rounded,
                   color: AppColors.primary),
-              title: const Text('Chọn ảnh từ thư viện'),
+              title: const AppText('Chọn ảnh từ thư viện'),
               onTap: () {
                 Navigator.pop(ctx);
                 _pickPhoto(
@@ -222,7 +223,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     if (_selectedLocation == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Vui lòng chọn vị trí trên bản đồ.'),
+          content: AppText('Vui lòng chọn vị trí trên bản đồ.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -235,7 +236,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Vui lòng đăng nhập trước khi đăng tin.'),
+          content: AppText('Vui lòng đăng nhập trước khi đăng tin.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -246,7 +247,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     if (user.role == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Vui lòng chọn vai trò trước khi đăng tin.'),
+          content: AppText('Vui lòng chọn vai trò trước khi đăng tin.'),
           backgroundColor: AppColors.warning,
         ),
       );
@@ -309,7 +310,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       (failure) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(failure.message),
+            content: AppText(failure.message),
             backgroundColor: AppColors.error,
           ),
         );
@@ -317,7 +318,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       (created) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Đăng tin và ghim vị trí lên bản đồ thành công!'),
+            content: AppText('Đăng tin và ghim vị trí lên bản đồ thành công!'),
             backgroundColor: AppColors.primary,
           ),
         );
@@ -342,7 +343,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ghim mẻ thực phẩm / Điểm phát')),
+      appBar: AppBar(title: const AppText('Ghim mẻ thực phẩm / Điểm phát')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
@@ -352,7 +353,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // ── Chọn vị trí bằng bản đồ ──────────────────────────────────
-                const Text(
+                const AppText(
                   'Vị trí ghim trên Bản đồ *',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
@@ -389,7 +390,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: _selectedLocation == null
-                              ? const Text(
+                              ? const AppText(
                                   'Bấm để chọn vị trí trên bản đồ',
                                   style: TextStyle(
                                     color: AppColors.onSurfaceVariant,
@@ -399,7 +400,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                               : Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    const AppText(
                                       'Đã chọn vị trí ✓',
                                       style: TextStyle(
                                         color: AppColors.primary,
@@ -407,7 +408,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                                         fontSize: 14,
                                       ),
                                     ),
-                                    Text(
+                                    AppText(
                                       'Lat: ${_selectedLocation!.latitude.toStringAsFixed(5)}'
                                       '  Lng: ${_selectedLocation!.longitude.toStringAsFixed(5)}',
                                       style: const TextStyle(
@@ -433,13 +434,20 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 // ── Địa chỉ văn bản ──────────────────────────────────────────
                 TextFormField(
                   controller: _addressController,
-                  decoration: const InputDecoration(
-                    labelText: 'Địa chỉ bàn giao trực tiếp *',
-                    hintText: 'Nhập số nhà, tên đường, phường/quận...',
+                  decoration: InputDecoration(
+                    labelText: localizeAppText(
+                      context,
+                      'Địa chỉ bàn giao trực tiếp *',
+                    ),
+                    hintText: localizeAppText(
+                      context,
+                      'Nhập số nhà, tên đường, phường/quận...',
+                    ),
                     prefixIcon: Icon(Icons.map_outlined),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Vui lòng nhập địa chỉ bàn giao'
+                      ? localizeAppText(
+                          context, 'Vui lòng nhập địa chỉ bàn giao')
                       : null,
                 ),
                 const SizedBox(height: 20),
@@ -469,7 +477,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 const SizedBox(height: 20),
 
                 // ── Danh mục ──────────────────────────────────────────────────
-                const Text(
+                const AppText(
                   'Danh mục phân loại *',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
@@ -477,13 +485,13 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 DropdownButtonFormField<FoodCategory>(
                   initialValue: _category,
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     prefixIcon: Icon(Icons.category_outlined),
                   ),
                   items: FoodCategory.values.map((cat) {
                     return DropdownMenuItem(
                       value: cat,
-                      child: Text(
+                      child: AppText(
                         cat.displayName,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -514,14 +522,24 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   controller: _titleController,
                   decoration: InputDecoration(
                     labelText: _category == FoodCategory.charityMealPoint
-                        ? 'Tên điểm phát cơm từ thiện *'
-                        : 'Tên mẻ nguyên liệu / thực phẩm *',
+                        ? localizeAppText(
+                            context, 'Tên điểm phát cơm từ thiện *')
+                        : localizeAppText(
+                            context,
+                            'Tên mẻ nguyên liệu / thực phẩm *',
+                          ),
                     hintText: _category == FoodCategory.charityMealPoint
-                        ? 'Ví dụ: Bếp Cơm Nụ Cười - Phát 150 suất cơm'
-                        : 'Ví dụ: 30kg Bắp cải & Cà chua bi tươi',
+                        ? localizeAppText(
+                            context,
+                            'Ví dụ: Bếp Cơm Nụ Cười - Phát 150 suất cơm',
+                          )
+                        : localizeAppText(
+                            context,
+                            'Ví dụ: 30kg Bắp cải & Cà chua bi tươi',
+                          ),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Vui lòng nhập tên tiêu đề'
+                      ? localizeAppText(context, 'Vui lòng nhập tên tiêu đề')
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -530,9 +548,12 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 TextFormField(
                   controller: _descController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Mô tả chi tiết',
-                    hintText: 'Tình trạng, nguồn gốc, quy cách đóng gói...',
+                  decoration: InputDecoration(
+                    labelText: localizeAppText(context, 'Mô tả chi tiết'),
+                    hintText: localizeAppText(
+                      context,
+                      'Tình trạng, nguồn gốc, quy cách đóng gói...',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -547,11 +568,11 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                       child: TextFormField(
                         controller: _quantityController,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Số lượng *',
+                        decoration: InputDecoration(
+                          labelText: localizeAppText(context, 'Số lượng *'),
                         ),
                         validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0
-                            ? 'Số lượng > 0'
+                            ? localizeAppText(context, 'Số lượng > 0')
                             : null,
                       ),
                     ),
@@ -561,25 +582,29 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                       child: DropdownButtonFormField<String>(
                         initialValue: _unit,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Đơn vị'),
+                        decoration: InputDecoration(
+                          labelText: localizeAppText(context, 'Đơn vị'),
+                        ),
                         items: const [
                           DropdownMenuItem(
                             value: 'kg',
-                            child: Text('kg', overflow: TextOverflow.ellipsis),
+                            child:
+                                AppText('kg', overflow: TextOverflow.ellipsis),
                           ),
                           DropdownMenuItem(
                             value: 'suất',
-                            child:
-                                Text('suất', overflow: TextOverflow.ellipsis),
+                            child: AppText('suất',
+                                overflow: TextOverflow.ellipsis),
                           ),
                           DropdownMenuItem(
                             value: 'phần',
-                            child:
-                                Text('phần', overflow: TextOverflow.ellipsis),
+                            child: AppText('phần',
+                                overflow: TextOverflow.ellipsis),
                           ),
                           DropdownMenuItem(
                             value: 'hộp',
-                            child: Text('hộp', overflow: TextOverflow.ellipsis),
+                            child:
+                                AppText('hộp', overflow: TextOverflow.ellipsis),
                           ),
                         ],
                         onChanged: (val) {
@@ -593,20 +618,20 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                       child: DropdownButtonFormField<FoodCondition>(
                         initialValue: _condition,
                         isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Hình thức',
+                        decoration: InputDecoration(
+                          labelText: localizeAppText(context, 'Hình thức'),
                         ),
                         items: const [
                           DropdownMenuItem(
                             value: FoodCondition.free,
-                            child: Text(
+                            child: AppText(
                               'Tặng 0đ',
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           DropdownMenuItem(
                             value: FoodCondition.paid,
-                            child: Text(
+                            child: AppText(
                               'Giá cứu hộ',
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -629,15 +654,20 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   TextFormField(
                     controller: _priceController,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Giá cứu hộ (VND) *',
-                      hintText: 'Ví dụ: 15000',
+                    decoration: InputDecoration(
+                      labelText: localizeAppText(
+                        context,
+                        'Giá cứu hộ (VND) *',
+                      ),
+                      hintText: localizeAppText(context, 'Ví dụ: 15000'),
                       suffixText: 'đ',
                     ),
                     validator: (v) {
                       if (_condition == FoodCondition.paid) {
                         final p = double.tryParse(v ?? '');
-                        if (p == null || p <= 0) return 'Nhập giá > 0đ';
+                        if (p == null || p <= 0) {
+                          return localizeAppText(context, 'Nhập giá > 0đ');
+                        }
                       }
                       return null;
                     },
@@ -647,7 +677,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 const SizedBox(height: 20),
 
                 // ── Dị ứng thực phẩm ──────────────────────────────────────────
-                const Text(
+                const AppText(
                   'Cảnh báo dị ứng thực phẩm (nếu có):',
                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                 ),
@@ -658,7 +688,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   children: _availableAllergens.map((allergen) {
                     final isSelected = _selectedAllergens.contains(allergen);
                     return FilterChip(
-                      label: Text(allergen),
+                      label: AppText(allergen),
                       selected: isSelected,
                       selectedColor: AppColors.primaryContainer,
                       checkmarkColor: AppColors.primary,
@@ -737,7 +767,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: AppText(
                   title,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
@@ -753,7 +783,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                       : AppColors.backgroundLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
+                child: AppText(
                   '${items.length}/$maxCount ảnh',
                   style: TextStyle(
                     fontSize: 12,
@@ -767,7 +797,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
+          AppText(
             subtitle,
             style: const TextStyle(
               fontSize: 12,
@@ -852,7 +882,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                                 : AppColors.primary,
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          const AppText(
                             'Thêm ảnh',
                             style: TextStyle(
                               fontSize: 11,
@@ -874,7 +904,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   Widget _buildLoginRequiredView(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ghim mẻ thực phẩm / Điểm phát')),
+      appBar: AppBar(title: const AppText('Ghim mẻ thực phẩm / Điểm phát')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -897,7 +927,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                const Text(
+                const AppText(
                   'Yêu cầu đăng nhập',
                   style: TextStyle(
                     fontSize: 22,
@@ -906,7 +936,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                const AppText(
                   'Bạn cần đăng nhập bằng số điện thoại để ghim mẻ thực phẩm hoặc điểm phát cơm lên bản đồ. Điều này giúp bảo đảm tính xác thực và thông tin liên hệ cho người nhận.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -924,7 +954,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => context.pop(),
-                  child: const Text('Quay lại'),
+                  child: const AppText('Quay lại'),
                 ),
               ],
             ),
@@ -936,7 +966,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   Widget _buildRoleRequiredView(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ghim mẻ thực phẩm / Điểm phát')),
+      appBar: AppBar(title: const AppText('Ghim mẻ thực phẩm / Điểm phát')),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -959,7 +989,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                const Text(
+                const AppText(
                   'Chọn vai trò của bạn',
                   style: TextStyle(
                     fontSize: 22,
@@ -968,7 +998,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text(
+                const AppText(
                   'Vui lòng chọn vai trò (Cá nhân/Hộ gia đình, Cửa hàng/Quán ăn hoặc Bếp từ thiện) để kích hoạt quyền đăng mẻ thực phẩm.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -986,7 +1016,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: () => context.pop(),
-                  child: const Text('Quay lại'),
+                  child: const AppText('Quay lại'),
                 ),
               ],
             ),

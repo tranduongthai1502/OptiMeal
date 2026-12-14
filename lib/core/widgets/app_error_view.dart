@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../theme/app_colors.dart';
 
@@ -23,7 +24,7 @@ class AppErrorView extends StatelessWidget {
               size: 56,
             ),
             const SizedBox(height: 16),
-            Text(
+            AppText(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -36,7 +37,7 @@ class AppErrorView extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Thử lại'),
+                label: const AppText('Thử lại'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   side: const BorderSide(color: AppColors.primary),

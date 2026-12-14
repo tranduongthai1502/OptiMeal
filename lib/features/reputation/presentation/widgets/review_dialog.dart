@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/entities/review.dart';
@@ -36,13 +37,13 @@ class _ReviewDialogState extends State<ReviewDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Đánh giá ${widget.targetUserName}'),
+      title: AppText('Đánh giá ${widget.targetUserName}'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Text(
+            const AppText(
               'Giao dịch tự lấy thực phẩm diễn ra thế nào?',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -71,8 +72,11 @@ class _ReviewDialogState extends State<ReviewDialog> {
             TextField(
               controller: _commentController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                hintText: 'Nhận xét về độ tươi ngon, đúng hẹn, thái độ...',
+              decoration: InputDecoration(
+                hintText: localizeAppText(
+                  context,
+                  'Nhận xét về độ tươi ngon, đúng hẹn, thái độ...',
+                ),
               ),
             ),
           ],
@@ -81,7 +85,7 @@ class _ReviewDialogState extends State<ReviewDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Bỏ qua'),
+          child: const AppText('Bỏ qua'),
         ),
         ElevatedButton(
           onPressed: () {
@@ -97,7 +101,7 @@ class _ReviewDialogState extends State<ReviewDialog> {
             widget.onSubmit(review);
             Navigator.pop(context);
           },
-          child: const Text('Gửi đánh giá'),
+          child: const AppText('Gửi đánh giá'),
         ),
       ],
     );

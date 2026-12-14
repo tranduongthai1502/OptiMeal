@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_widgets.dart';
 
@@ -86,7 +87,7 @@ class RescueFeedCard extends StatelessWidget {
                   color: AppColors.primaryFixed.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
+                child: AppText(
                   item.tagLeft,
                   style: const TextStyle(
                     fontSize: 10.5,
@@ -95,7 +96,7 @@ class RescueFeedCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
+              AppText(
                 item.tagRight,
                 style: const TextStyle(
                     fontSize: 11, color: AppColors.onSurfaceVariant),
@@ -111,7 +112,7 @@ class RescueFeedCard extends StatelessWidget {
                   size: 14, color: AppColors.onSurfaceVariant),
               const SizedBox(width: 4),
               Expanded(
-                child: Text(
+                child: AppText(
                   item.scheduleText,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -189,7 +190,7 @@ class _CardDetails extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: Text(
+              child: AppText(
                 item.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -210,7 +211,7 @@ class _CardDetails extends StatelessWidget {
             const Icon(Icons.near_me, size: 14, color: AppColors.primary),
             const SizedBox(width: 4),
             Expanded(
-              child: Text(
+              child: AppText(
                 item.distanceText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -230,7 +231,7 @@ class _CardDetails extends StatelessWidget {
             color: AppColors.surfaceLow,
             borderRadius: BorderRadius.circular(6),
           ),
-          child: Text(
+          child: AppText(
             item.surplusBadge,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -286,7 +287,7 @@ class _ReserveButton extends StatelessWidget {
                     ),
                   ),
                   SizedBox(width: 8),
-                  Text('Holding slot...',
+                  AppText('Holding slot...',
                       style: TextStyle(fontWeight: FontWeight.bold)),
                 ],
               )
@@ -296,14 +297,14 @@ class _ReserveButton extends StatelessWidget {
                     children: [
                       Icon(Icons.check_circle, size: 18),
                       SizedBox(width: 6),
-                      Text('Reserved! QR in Profile',
+                      AppText('Reserved! QR in Profile',
                           style: TextStyle(fontWeight: FontWeight.bold)),
                     ],
                   )
                 : const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
+                      AppText(
                         'Reserve (Self-Pickup)',
                         style: TextStyle(
                             fontSize: 14, fontWeight: FontWeight.bold),

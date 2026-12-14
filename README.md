@@ -4,46 +4,50 @@
 
 ---
 
-## Cài đặt tính năng Chỉ đường (OpenRouteService)
+## Chỉ đường trên Food Map (OSRM)
 
-Tính năng "Xem đường đi" dùng **[OpenRouteService](https://openrouteservice.org/)** — hoàn toàn miễn phí, không cần thẻ thanh toán.
+Nút "Xem đường đi" gọi [OSRM demo server](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server) trực tiếp từ app để vẽ tuyến lái xe, quãng đường và thời gian dự kiến. Không cần API key hoặc backend. App chỉ gửi yêu cầu khi người dùng bấm nút.
 
-### 1. Lấy API Key miễn phí
-1. Đăng ký tại https://openrouteservice.org/
-2. Vào **Dashboard → Tokens → Request a token**
-3. Copy API key
-
-### 2. Chạy ứng dụng kèm API key
+Chạy hoặc build ứng dụng:
 ```bash
-flutter run --dart-define=ORS_API_KEY=your_api_key_here
+flutter run
+flutter build apk
 ```
 
-### 3. Build release
-```bash
-flutter build apk --dart-define=ORS_API_KEY=your_api_key_here
-flutter build ipa --dart-define=ORS_API_KEY=your_api_key_here
-```
-
-> ⚠️ **Không commit API key vào source code.** Dùng CI/CD secrets hoặc file `.env` (không track) để quản lý.
-
-### Hạn mức miễn phí ORS
-| Mã lỗi | Ý nghĩa | Cách xử lý |
-|---|---|---|
-| HTTP 403 | Vượt hạn mức ngày (2.000 req/ngày) | Thử lại ngày mai |
-| HTTP 429 | Gọi quá nhanh | Đợi vài giây |
-| Network error | Mất kết nối | Kiểm tra WiFi/4G |
+OSRM demo phù hợp thử nghiệm với lượng truy cập nhỏ; dịch vụ có thể giới hạn hoặc tạm ngừng. Nút "App bản đồ" vẫn mở Google Maps bên ngoài nếu cần.
 
 ---
 
-## Biến môi trường (dart-define)
+## Backend gợi ý công thức AI
 
-| Biến | Mô tả | Bắt buộc? |
-|---|---|---|
-| `ORS_API_KEY` | API key OpenRouteService | Có (để dùng chỉ đường) |
+Gemini được gọi từ backend trong thư mục `backend/`; API key chỉ nằm ở backend,
+không được gửi xuống app Flutter.
+
+1. Tạo API key tại [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. Sao chép `backend/.env.example` thành `backend/.env`, tạo Firebase service account
+   và lưu thành `backend/service-account.json` theo hướng dẫn trong
+    [backend/README.md](backend/README.md). Điền Gemini API key vào `backend/.env`.
+3. Mở terminal tại `backend/`, cài dependencies và chạy backend:
+
+```bash
+npm install
+npm start
+```
+
+4. Tạo file `.env` ở thư mục gốc từ `.env.example`, đặt
+   `RECIPE_API_BASE_URL=http://localhost:3000`, rồi chạy Flutter.
+
+Backend yêu cầu Firebase đăng nhập, giới hạn 5 yêu cầu/phút trên mỗi người dùng
+và giữ API key Gemini ở phía máy chủ. Khi Gemini hết quota, app tạm dừng gọi AI
+trong phiên hiện tại. Khi triển khai cho người khác dùng, cần deploy backend và
+đổi `RECIPE_API_BASE_URL` sang URL HTTPS của backend.
 
 ---
 
 ## Firestore — Cấu hình thủ công cần làm
+
+Lịch sử công thức AI được lưu cục bộ trên thiết bị và tự xóa sau 24 giờ, không
+cần thay đổi hay deploy Firestore rules cho phần này.
 
 ### Composite Index
 
@@ -86,7 +90,7 @@ service cloud.firestore {
 - ✅ Stream realtime marker món ăn (Firestore snapshots + Haversine)
 - ✅ CircleLayer bán kính tìm kiếm
 - ✅ Bottom sheet chi tiết + nhận đơn (Firestore transaction)
-- ✅ Chỉ đường ORS + PolylineLayer + fitCamera
+- ✅ Chỉ đường OSRM + PolylineLayer + fitCamera
 - ✅ Mở app bản đồ ngoài (Google Maps link, không cần API key)
 - ✅ Map picker khi tạo đơn
 
@@ -98,7 +102,7 @@ service cloud.firestore {
 lib/features/map_search/
 ├── data/
 │   └── services/
-│       └── ors_routing_service.dart   # ORS API client
+│       └── osrm_routing_service.dart  # OSRM demo API client
 ├── domain/
 │   └── entities/
 │       ├── route_result.dart           # Data class kết quả tuyến đường
@@ -107,7 +111,7 @@ lib/features/map_search/
 │   ├── providers/
 │   │   ├── location_provider.dart      # GPS stream provider
 │   │   ├── map_search_provider.dart    # Stream listings realtime
-│   │   └── routing_provider.dart      # ORS FutureProvider.family
+│   │   └── routing_provider.dart      # OSRM FutureProvider.family
 │   ├── screens/
 │   │   ├── home_map_search_screen.dart # Màn hình bản đồ chính
 │   │   └── location_picker_screen.dart # Chọn vị trí khi tạo đơn

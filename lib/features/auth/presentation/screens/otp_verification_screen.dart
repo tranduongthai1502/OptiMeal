@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:optimeal/core/localization/app_text.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -28,7 +29,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     final code = _otpController.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('OTP phải gồm đúng 6 chữ số.')),
+        const SnackBar(content: AppText('OTP phải gồm đúng 6 chữ số.')),
       );
       return;
     }
@@ -38,17 +39,12 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     if (!mounted) return;
 
     if (success) {
-      final user = ref.read(authStateProvider).user;
-      if (user?.isNewUser == true) {
-        context.go(RoutePaths.onboardingRole);
-      } else {
-        context.go(RoutePaths.home);
-      }
+      context.go(RoutePaths.loginSuccess);
     } else {
       final error = ref.read(authStateProvider).errorMessage;
       if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error), backgroundColor: AppColors.error),
+          SnackBar(content: AppText(error), backgroundColor: AppColors.error),
         );
       }
     }
@@ -60,7 +56,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content:
-              Text('Không tìm thấy số điện thoại. Vui lòng đăng nhập lại.'),
+              AppText('Không tìm thấy số điện thoại. Vui lòng đăng nhập lại.'),
           backgroundColor: AppColors.error,
         ),
       );
@@ -78,7 +74,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     if (success) _otpController.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: AppText(message),
         backgroundColor: success ? AppColors.primary : AppColors.error,
       ),
     );
@@ -89,7 +85,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     final authState = ref.watch(authStateProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Xác thực OTP')),
+      appBar: AppBar(title: const AppText('Xác thực OTP')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
@@ -103,13 +99,13 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                 color: AppColors.primary,
               ),
               const SizedBox(height: 24),
-              const Text(
+              const AppText(
                 'Nhập mã xác nhận',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              const Text(
+              const AppText(
                 'Mã OTP 6 số đã được gửi qua tin nhắn SMS đến số điện thoại của bạn.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -142,7 +138,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
               const SizedBox(height: 20),
               TextButton(
                 onPressed: authState.isLoading ? null : _handleResendOtp,
-                child: const Text(
+                child: const AppText(
                   'Chưa nhận được mã? Gửi lại',
                   style: TextStyle(
                     color: AppColors.primary,

@@ -26,6 +26,8 @@ class FoodListingModel extends FoodListing {
     required super.ownerName,
     required super.ownerType,
     required super.status,
+    super.reservationId,
+    super.receiverId,
     super.isCharityPoint = false,
     required super.createdAt,
   });
@@ -53,6 +55,8 @@ class FoodListingModel extends FoodListing {
       ownerName: entity.ownerName,
       ownerType: entity.ownerType,
       status: entity.status,
+      reservationId: entity.reservationId,
+      receiverId: entity.receiverId,
       isCharityPoint: entity.isCharityPoint,
       createdAt: entity.createdAt,
     );
@@ -107,6 +111,8 @@ class FoodListingModel extends FoodListing {
         (s) => s.name == map['status'],
         orElse: () => ListingStatus.available,
       ),
+      reservationId: map['reservationId'] as String?,
+      receiverId: map['receiverId'] as String?,
       isCharityPoint: map['isCharityPoint'] as bool? ?? false,
       createdAt: _parseDateTime(map['createdAt'], DateTime.now()),
     );
@@ -148,6 +154,8 @@ class FoodListingModel extends FoodListing {
       'ownerName': ownerName,
       'ownerType': ownerType.name,
       'status': status.name,
+      if (reservationId != null) 'reservationId': reservationId,
+      if (receiverId != null) 'receiverId': receiverId,
       'isCharityPoint': isCharityPoint,
       'createdAt': createdAt.millisecondsSinceEpoch,
     };

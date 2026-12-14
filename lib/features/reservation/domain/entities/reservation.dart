@@ -17,7 +17,7 @@ enum ReservationStatus {
   bool get isCancelled => this == ReservationStatus.cancelled;
 }
 
-/// Domain entity representing a temporary claim/reservation for self-pickup with Double-handshake QR.
+/// Lượt giữ chỗ tự đến nhận. Người nhận đưa QR cho người cho quét khi bàn giao.
 class Reservation {
   final String id;
   final String listingId;
@@ -64,8 +64,7 @@ class Reservation {
       status: ReservationStatus.held,
       heldAt: now,
       expiresAt: now.add(Duration(minutes: durationMinutes)),
-      qrCodeData: 'OPTIMEAL-HANDSHAKE-RECEIVER-$id-$claimerId',
-      donorQrCodeData: 'OPTIMEAL-HANDSHAKE-DONOR-$id-$ownerId',
+      qrCodeData: 'OPTIMEAL-PICKUP-$id-$claimerId',
       receiverConfirmed: true,
       donorConfirmed: false,
     );

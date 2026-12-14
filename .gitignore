@@ -45,6 +45,9 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+backend/.env
+backend/node_modules/
+backend/service-account*.json
 
 # Firebase generated files
 android/app/google-services.json
@@ -61,3 +64,5 @@ ios/Pods/
 ios/.symlinks/
 ios/Flutter/Flutter.podspec
 android/.gradle/
+
+!backend/.env.example
